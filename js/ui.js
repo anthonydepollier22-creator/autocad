@@ -1246,18 +1246,49 @@ document.addEventListener('DOMContentLoaded', () => {
   function showRunProps(w, asDefault) {
     pr.box.hidden = !w && !asDefault;
     if (pr.box.hidden) return;
-    const run = w ? w.run || 'goulotte' : editor.runDefault.run, size = w ? runSize(w) : editor.runDefault.size;
+    const run = w ? runKey(w) : editor.runDefault.run, size = w ? runSize(w) : editor.runDefault.size;
     pr.title.textContent = w ? 'Cheminement' : 'Prochains tracés (outil Goulotte)';
     let L = 0;
     if (w) for (let i = 1; i < w.points.length; i++) L += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y);
     pr.len.textContent = w ? fmtMeters(L) : '';
     pr.run.value = run; fillRunSizes(run, size); pr.note.textContent = RUN_NOTES[run] || '';
+    showMrlProps(w && run === 'mrl' ? w : null);
   }
+  // Tube MRL coté : longueur des tronçons, angles des coudes, sections de tirage et remplissage
+  const pm = { box: document.getElementById('pm-box'), on: document.getElementById('pm-on'), opts: document.getElementById('pm-opts'),
+    cable: document.getElementById('pm-cable'), sum: document.getElementById('pm-sum') };
+  function showMrlProps(w) {
+    pm.box.hidden = !w;
+    if (!w) return;
+    pm.on.checked = !!w.mrl;
+    pm.opts.hidden = !w.mrl;
+    if (!w.mrl) return;
+    const s = mrlSummary(w, editor.components);
+    pr.len.textContent = 'MRL Ø ' + (s.d || '?') + ' · ' + fmtMrlLen(s.total);
+    if (document.activeElement !== pm.cable) pm.cable.value = w.mrl.cable || '';
+    const angles = Object.keys(s.byAngle).map(Number).sort((a, b) => b - a).map((a) => `${s.byAngle[a]} × ${a}°`).join(', ');
+    let h = `<div><b>${s.segs}</b> tronçon${s.segs > 1 ? 's' : ''} · <b>${s.bends.length}</b> coude${s.bends.length > 1 ? 's' : ''}${angles ? ' : ' + angles : ''}</div>`;
+    h += `<div>Barres de 3 m : <b>${s.bars}</b> (10 % de chutes) · manchons : <b>${s.couplings}</b></div>`;
+    h += '<table>' + s.sections.map((x) => `<tr><td>${_escHtml(x.from)} → ${_escHtml(x.to)}</td><td>${fmtMrlLen(x.len)}</td><td class="${x.deg > 360 ? 'err' : x.deg > 270 ? 'warn' : 'ok'}">${x.deg}°</td></tr>`).join('') + '</table>';
+    h += '<div class="pm-hint">Cumul des coudes par section de tirage : 360° au plus (repère courant). Poser un « Point de tirage » sur le tube pour le recouper.</div>';
+    if (s.fill != null) {
+      const p = s.fill * 100;
+      h += `<div>Remplissage : <b class="${p > 33.4 ? 'err' : 'ok'}">${Math.round(p)} %</b> de la section intérieure (maxi 33 %)</div>`;
+    }
+    pm.sum.innerHTML = h;
+  }
+  const mrlEdit = (fn) => { const w = selRun(); if (!w || runKey(w) !== 'mrl') return; fn(w); editor.pushHistory(); editor.render(); };
+  pm.on.addEventListener('change', () => mrlEdit((w) => { if (pm.on.checked) w.mrl = {}; else delete w.mrl; }));
+  pm.cable.addEventListener('change', () => mrlEdit((w) => {
+    if (!w.mrl) return;
+    const v = pm.cable.value.trim();
+    if (v) w.mrl.cable = v; else delete w.mrl.cable;
+  }));
   const runEdit = () => {
     const run = pr.run.value, T = RUN_TYPES[run], size = T.sizes ? +pr.size.value || T.def : 0;
     editor.runDefault = { run, size }; // les prochains tracés suivent le dernier choix
     const w = selRun();
-    if (w) { if (run === 'goulotte') { delete w.run; delete w.size; } else { w.run = run; w.size = size; } editor.pushHistory(); editor.render(); }
+    if (w) { if (run === 'goulotte') { delete w.run; delete w.size; } else { w.run = run; w.size = size; } if (run !== 'mrl') delete w.mrl; else if (w.mrl) delete w.mrl.d; editor.pushHistory(); editor.render(); }
     showRunProps(w, !w);
   };
   pr.run.addEventListener('change', () => { fillRunSizes(pr.run.value, 0); runEdit(); });

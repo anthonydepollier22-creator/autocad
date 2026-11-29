@@ -283,7 +283,12 @@ l'éditeur du tableau, **avec ou sans plan** :
   colliers, consoles, éclisses). **Monte-charge** (palette Implantation) : gaine et
   cabine sur le plan et en 3D, moteur triphasé sur son départ 3P+N en courbe D
   (l'alimentation passe en 400 V), interrupteur-sectionneur cadenassable d'entretien
-  au métré ;
+  au métré. **Tube MRL coté** (case « Coter les tronçons et les angles des coudes ») :
+  longueur de chaque tronçon et repère des coudes (« C1 · 90° ») sur le plan et à
+  l'export, récapitulatif (barres de 3 m, manchons), cumul des coudes par section de
+  tirage (360° au plus) et taux de remplissage du tube (33 % au plus) ; symboles
+  d'extrémité (embout), de **point de tirage** scellé, de **traversée Roxtec** et de
+  texte libre (catégorie « Cheminement (tube) ») ;
 - **Points extérieurs** : prise étanche IP44 à clapet et applique IP44 à détecteur de
   mouvement, posées sur le plan ou en 3D sur la façade (boutons « Prise ext. » et
   « Applique ext. ») ; circuits dédiés « Prises extérieures » (C20, 2,5 mm²) et
@@ -904,7 +909,7 @@ python3 -m http.server 8000
 node tests/run.js
 ```
 
-227 vérifications sans dépendance : valeurs numériques de chaque simulation
+228 vérifications sans dépendance : valeurs numériques de chaque simulation
 (loi d'Ohm, LED, transistor, charge RC, redresseur, −3 dB du filtre, tables de
 vérité, compteurs), surfaces et conformité NF C 15-100 du plan de maison (y compris
 les cas non conformes), **les 6 types de maison** (pièces fermées, conformes, mobilier

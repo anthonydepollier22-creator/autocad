@@ -107,7 +107,7 @@ function buildDXF(components, wires, symbols, meta) {
       // matériau : montants de cloison sèche ou hachures de maçonnerie (calque dédié, masquable)
       if (typeof wallMarks === 'function') { ctx.layer = 'MURS-HACHURES'; for (const [x1, y1, x2, y2] of wallMarks(w)) ctx.poly([ctx._ap(x1, y1), ctx._ap(x2, y2)], false); }
     }
-    else if (w.kind === 'conduit') { const r = w.riser ? 'goulotte' : w.run || 'goulotte'; ctx.layer = { irl: 'TUBES-IRL', mrl: 'TUBES-MRL', cdc: 'CHEMINS-CABLES' }[r] || 'GOULOTTES'; ctx.poly(pts, false, w.riser ? 0 : r === 'goulotte' ? 5 : Math.max(1.6, runSize(w) / 10)); }
+    else if (w.kind === 'conduit') { const r = w.riser ? 'goulotte' : runKey(w); ctx.layer = { irl: 'TUBES-IRL', mrl: 'TUBES-MRL', cdc: 'CHEMINS-CABLES' }[r] || 'GOULOTTES'; ctx.poly(pts, false, w.riser ? 0 : r === 'goulotte' ? 5 : Math.max(1.6, runSize(w) / 10)); }
     else { ctx.layer = 'FILS'; ctx.poly(pts, false); }
   }
   // Volumes 1 et 2 des salles d'eau (contours), calque dédié

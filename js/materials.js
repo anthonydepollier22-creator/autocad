@@ -150,11 +150,11 @@ function materialList(components, wires, design) {
   // Cheminements : goulottes, tubes IRL / MRL, chemins de câbles — longueur par type et taille
   const runLen = (w) => { let s = 0; for (let i = 1; i < w.points.length; i++) s += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y); return s / PLAN_UNITS_PER_M; };
   const runs = wires.filter((w) => w.kind === 'conduit');
-  const conduitLen = runs.filter((w) => w.riser || !w.run || w.run === 'goulotte').reduce((s, w) => s + (w.riser ? (w.len || 300) / PLAN_UNITS_PER_M : runLen(w)), 0); // montée d'étage : hauteur réelle
+  const conduitLen = runs.filter((w) => w.riser || runKey(w) === 'goulotte').reduce((s, w) => s + (w.riser ? (w.len || 300) / PLAN_UNITS_PER_M : runLen(w)), 0); // montée d'étage : hauteur réelle
   add('Câbles et conduits', 'Goulotte / plinthe technique', Math.ceil(conduitLen), 'm', P.conduit);
   const byRun = {};
-  for (const w of runs.filter((x) => !x.riser && x.run && x.run !== 'goulotte' && typeof RUN_TYPES !== 'undefined' && RUN_TYPES[x.run])) {
-    const k = w.run + '|' + runSize(w), o = byRun[k] || (byRun[k] = { run: w.run, size: runSize(w), L: 0, bends: 0 });
+  for (const w of runs.filter((x) => !x.riser && runKey(x) !== 'goulotte')) {
+    const k = runKey(w) + '|' + runSize(w), o = byRun[k] || (byRun[k] = { run: runKey(w), size: runSize(w), L: 0, bends: 0 });
     o.L += runLen(w); o.bends += Math.max(0, w.points.length - 2);
   }
   for (const k of Object.keys(byRun).sort()) {

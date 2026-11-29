@@ -713,6 +713,8 @@ class Editor {
 
     // Cotations des murs (masquées quand on dézoome trop pour les lire)
     if (plan && this.view.scale > 0.35) this._drawDims();
+    // Tube MRL : longueur des tronçons et angle des coudes
+    this._drawMrl();
 
     // Points de jonction
     this._drawJunctions(lw);
@@ -852,15 +854,15 @@ class Editor {
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillText(`montée ${fmtMeters(w.len || 300)}`, m.x, m.y - 8);
     } else if (w.kind === 'conduit') {
-      // Goulotte : double ligne ; tube IRL : tirets ; tube MRL : trait épais ; chemin de câbles : à sa largeur
-      const c0 = selected || hovered ? col : this.colors.label, r = w.run || 'goulotte';
+      // Goulotte : double ligne ; tube IRL : tirets ; tube MRL : trait épais orange ; chemin de câbles : à sa largeur
+      const c0 = selected || hovered ? col : this.colors.label, r = runKey(w);
       if (r === 'cdc') {
         const wd = Math.max(5, runSize(w) / 10);
         ctx.strokeStyle = c0; ctx.lineWidth = wd + 3; path();
         ctx.strokeStyle = this.colors.bg; ctx.lineWidth = wd; path();
         ctx.strokeStyle = c0; ctx.lineWidth = 1; ctx.setLineDash([2, 6]); path(); ctx.setLineDash([]);
       } else if (r === 'mrl') {
-        ctx.strokeStyle = c0; ctx.lineWidth = 5; path();
+        ctx.strokeStyle = selected || hovered ? col : MRL_COLOR; ctx.lineWidth = 5; path();
         ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1.6; path();
       } else if (r === 'irl') {
         ctx.strokeStyle = c0; ctx.lineWidth = 3; ctx.setLineDash([14, 5]); path(); ctx.setLineDash([]);
@@ -1003,6 +1005,14 @@ class Editor {
       }
     }
     ctx.restore();
+  }
+
+  // Tube MRL : cotes et coudes, texte de taille constante à l'écran
+  _drawMrl() {
+    const mrl = this.wires.filter((w) => w.kind === 'conduit' && w.mrl && !w.riser);
+    if (!mrl.length || typeof drawMrlLabels !== 'function') return;
+    const col = { text: this.colors.comp, halo: this.colors.bg, mark: MRL_COLOR };
+    for (const w of mrl) drawMrlLabels(this.ctx, w, 12 / this.view.scale, col);
   }
 
   _drawDims() {
@@ -1299,11 +1309,17 @@ class Editor {
   exportPNG() {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const acc = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
-    for (const c of this.components) { const b = SYMBOLS[c.type].bbox; acc(c.x + b.x - 20, c.y + b.y - 20); acc(c.x + b.x + b.w + 20, c.y + b.y + b.h + 20); }
+    for (const c of this.components) {
+      const b = SYMBOLS[c.type].bbox; acc(c.x + b.x - 20, c.y + b.y - 20); acc(c.x + b.x + b.w + 20, c.y + b.y + b.h + 20);
+      const r = typeof mrlSymExtent === 'function' ? mrlSymExtent(c) : null;
+      if (r) { acc(c.x - r.rx, c.y - r.ry); acc(c.x + r.rx, c.y + r.ry); }
+    }
     for (const w of this.wires) for (const p of w.points) acc(p.x, p.y);
     if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 400; maxY = 300; }
     const info = this._planInfo();
-    const pad = info ? 50 : 30, scale = 2; // marge plus large pour les cotations
+    const mrlW = this.wires.filter((w) => w.kind === 'conduit' && w.mrl && !w.riser);
+    const fsM = Math.max(12, Math.min(40, Math.round(Math.max(maxX - minX, maxY - minY) / 90)));
+    const pad = info ? 50 : mrlW.length ? 30 + fsM * 3 : 30, scale = 2; // marge plus large pour les cotations
     const w = (maxX - minX + pad * 2), h = (maxY - minY + pad * 2);
     const cv = document.createElement('canvas');
     cv.width = w * scale; cv.height = h * scale;
@@ -1331,9 +1347,9 @@ class Editor {
       if (wi.kind === 'wall') { ctx.strokeStyle = '#1f2733'; ctx.lineWidth = 9; path(); }
       else if (wi.kind === 'conduit' && wi.riser) { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 2; ctx.setLineDash([12, 9]); path(); ctx.setLineDash([]); }
       else if (wi.kind === 'conduit') {
-        const r = wi.run || 'goulotte';
+        const r = runKey(wi);
         if (r === 'cdc') { const wd = Math.max(5, runSize(wi) / 10); ctx.strokeStyle = '#6b7788'; ctx.lineWidth = wd + 3; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = wd; path(); }
-        else if (r === 'mrl') { ctx.strokeStyle = '#4a5563'; ctx.lineWidth = 5; path(); }
+        else if (r === 'mrl') { ctx.strokeStyle = MRL_COLOR; ctx.lineWidth = 5; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; path(); }
         else if (r === 'irl') { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 3; ctx.setLineDash([14, 5]); path(); ctx.setLineDash([]); }
         else { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 8; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.5; path(); }
         if (r !== 'goulotte') { const m = runLabelAt(wi); if (m) { ctx.fillStyle = '#333'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(wi), m.x, m.y - Math.max(6, runSize(wi) / 20 + 4)); } }
@@ -1358,6 +1374,8 @@ class Editor {
         ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.angle); ctx.fillText(d.text, 0, 0); ctx.restore();
       }
     }
+    // tube MRL : longueurs des tronçons et angles des coudes
+    for (const w of mrlW) drawMrlLabels(ctx, w, fsM, { text: '#1f2733', halo: '#ffffff', mark: MRL_COLOR });
     return cv.toDataURL('image/png');
   }
 

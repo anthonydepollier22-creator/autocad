@@ -22,8 +22,10 @@ const RUN_TYPES = {
   mrl: { label: 'Tube MRL (acier rigide)', short: 'MRL', unit: 'Ø', sizes: [16, 20, 25, 32, 40, 50], def: 25 },
   cdc: { label: 'Chemin de câbles (dalle perforée)', short: 'CDC', unit: 'mm', sizes: [50, 100, 150, 200, 300, 400, 500, 600], def: 200 },
 };
-function runType(w) { return RUN_TYPES[(w && w.run) || 'goulotte'] || RUN_TYPES.goulotte; }
-function runSize(w) { const T = runType(w); return T.sizes ? (T.sizes.includes(+w.size) ? +w.size : T.def) : 0; }
+// Type d'un cheminement : w.run, ou « mrl » pour un tube coté (w.mrl) sans type
+function runKey(w) { return w && RUN_TYPES[w.run] ? w.run : w && w.mrl ? 'mrl' : 'goulotte'; }
+function runType(w) { return RUN_TYPES[runKey(w)]; }
+function runSize(w) { const T = runType(w), s = +w.size || (w.mrl && +w.mrl.d); return T.sizes ? (T.sizes.includes(s) ? s : T.def) : 0; }
 function runLabel(w) { const T = runType(w); if (!T.sizes) return T.short; const s = runSize(w); return T.unit === 'Ø' ? `${T.short} Ø ${s}` : `${T.short} ${s}`; }
 // Milieu du plus long segment d'un cheminement (pour son étiquette)
 function runLabelAt(w) {
@@ -593,4 +595,141 @@ function wallDimensions(wires) {
     }
   }
   return out;
+}
+
+// --- Cheminement sous tube MRL --------------------------------------------
+// Un tube MRL (w.run = 'mrl', Ø dans w.size) est coté quand il porte w.mrl = { cable?, lens?, angles? } :
+//  • cable  : diamètre extérieur du câble (mm) ; (d : ancien emplacement du Ø) ;
+//  • lens   : longueurs réelles des tronçons (m), pour un schéma de principe non à l'échelle ;
+//  • angles : angles réels des coudes (°), pour une vue isométrique.
+// Sans ces listes, longueurs et angles se mesurent sur le dessin (100 unités = 1 m).
+const MRL_COLOR = '#d9711c';
+// Ø intérieur minimal (mm) des conduits MRL 5557 — fiche technique Legrand F00436FR
+const MRL_INNER = { 16: 13.6, 20: 17.7, 25: 22.4, 32: 29.4, 40: 37.4, 50: 47.4 };
+
+function fmtMrlLen(m) { return (Math.round(m * 100) / 100).toFixed(2).replace('.', ',') + ' m'; }
+
+function mrlSegLen(w, i) {
+  const L = w.mrl && w.mrl.lens;
+  if (Array.isArray(L) && L.length === w.points.length - 1 && isFinite(+L[i]) && +L[i] > 0) return +L[i];
+  const a = w.points[i], b = w.points[i + 1];
+  return Math.hypot(b.x - a.x, b.y - a.y) / PLAN_UNITS_PER_M;
+}
+// Déviation au sommet b, en degrés (0 = tout droit, 90 = coude à angle droit)
+function mrlTurn(a, b, c) {
+  const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+  const nu = Math.hypot(ux, uy), nv = Math.hypot(vx, vy);
+  if (nu < 1e-6 || nv < 1e-6) return 0;
+  const k = Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (nu * nv)));
+  return (Math.acos(k) * 180) / Math.PI;
+}
+// Coudes : sommet j (1 … n-1) et angle réel (la liste mrl.angles prime sur le dessin)
+function mrlBends(w) {
+  const P = w.points, A = w.mrl && w.mrl.angles, out = [];
+  const useA = Array.isArray(A) && A.length === Math.max(0, P.length - 2);
+  for (let j = 1; j < P.length - 1; j++) {
+    const d = useA && isFinite(+A[j - 1]) ? +A[j - 1] : mrlTurn(P[j - 1], P[j], P[j + 1]);
+    if (d >= 0.5) out.push({ j, deg: Math.round(d) });
+  }
+  return out;
+}
+// Étiquettes : longueur réelle de chaque tronçon (alignée sur le tube) et repère
+// de chaque coude (« C1 · 90° ») posé à l'extérieur du coude. fs : taille du texte.
+function mrlLabels(w, fs) {
+  const P = w.points, out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1];
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
+    let ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const nx = Math.sin(ang), ny = -Math.cos(ang);
+    if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI;
+    else if (ang < -Math.PI / 2 - 1e-9) ang += Math.PI;
+    out.push({ kind: 'len', x: (a.x + b.x) / 2 + nx * fs * 1.15, y: (a.y + b.y) / 2 + ny * fs * 1.15, angle: ang, text: fmtMrlLen(mrlSegLen(w, i)) });
+  }
+  mrlBends(w).forEach((bd, k) => {
+    const a = P[bd.j - 1], b = P[bd.j], c = P[bd.j + 1];
+    let ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+    const nu = Math.hypot(ux, uy) || 1, nv = Math.hypot(vx, vy) || 1;
+    ux /= nu; uy /= nu; vx /= nv; vy /= nv;
+    let ox = ux - vx, oy = uy - vy;
+    const no = Math.hypot(ox, oy);
+    if (no < 1e-6) { ox = -uy; oy = ux; } else { ox /= no; oy /= no; }
+    const text = `C${k + 1} · ${bd.deg}°`, hw = 0.3 * fs * text.length, hh = 0.6 * fs;
+    const dist = hw * Math.abs(ox) + hh * Math.abs(oy) + fs * 0.7;
+    out.push({ kind: 'bend', vx: b.x, vy: b.y, x: b.x + ox * dist, y: b.y + oy * dist, angle: 0, text });
+  });
+  return out;
+}
+// Demi-largeur et demi-hauteur (unités monde) occupées par un symbole de cheminement
+// et son texte : le cadrage des exports en tient compte pour ne pas couper les libellés.
+function mrlSymExtent(c) {
+  const sym = SYMBOLS[c.type];
+  if (!sym || sym.category !== 'Cheminement (tube)') return null;
+  const fs = +c.fs || (c.type === 'note_text' ? 16 : 15);
+  const txt = c.type === 'note_text' ? String(c.value || 'Texte') : c.type === 'mrl_end' ? String(c.value || c.label || '') : [c.label, c.value].filter(Boolean).join(' · ');
+  const lines = txt.split('|').map((t) => t.trim()).filter(Boolean);
+  const half = 0.31 * fs * Math.max(0, ...lines.map((t) => t.length));
+  if (c.type === 'note_text') return { rx: half + 10, ry: fs * 0.7 * Math.max(1, lines.length) + 10 };
+  const a = ((c.rot || 0) * Math.PI) / 180, cx = Math.abs(Math.cos(a)), sx = Math.abs(Math.sin(a));
+  if (c.type === 'mrl_end') return cx > 0.6 ? { rx: 30 + 2 * half, ry: 20 + fs } : { rx: Math.max(20, half + 10), ry: 30 + fs * 1.6 };
+  // point de tirage / Roxtec : libellé de part et d'autre du tube (perpendiculaire à son axe)
+  const off = (c.type === 'roxtec' ? 52 : 22) + fs * 1.4;
+  return { rx: Math.max(half + 10, sx * off), ry: Math.max(fs, cx * off) + 10 };
+}
+// Tracé des étiquettes sur un contexte 2D (éditeur et export PNG)
+function drawMrlLabels(ctx, w, fs, col) {
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const l of mrlLabels(w, fs)) {
+    if (l.kind === 'bend') {
+      ctx.fillStyle = col.mark;
+      ctx.beginPath(); ctx.arc(l.vx, l.vy, fs * 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    if (l.angle) ctx.rotate(l.angle);
+    ctx.font = `${l.kind === 'bend' ? 700 : 600} ${fs}px sans-serif`;
+    ctx.lineWidth = fs * 0.3; ctx.strokeStyle = col.halo;
+    ctx.strokeText(l.text, 0, 0);
+    ctx.fillStyle = l.kind === 'bend' ? col.mark : col.text;
+    ctx.fillText(l.text, 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+// Récapitulatif d'un tube : longueur, coudes, barres de 3 m, manchons, sections
+// de tirage (entre extrémités et points de tirage posés sur le tube) et remplissage.
+function mrlSummary(w, components) {
+  const P = w.points, n = P.length - 1, lens = [], sAt = [0];
+  for (let i = 0; i < n; i++) { lens.push(mrlSegLen(w, i)); sAt.push(sAt[i] + lens[i]); }
+  const total = sAt[n] || 0, bends = mrlBends(w), byAngle = {};
+  for (const b of bends) byAngle[b.deg] = (byAngle[b.deg] || 0) + 1;
+  const pulls = [];
+  for (const c of components || []) {
+    if (c.type !== 'pull_box') continue;
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / L2)) : 0;
+      const d = Math.hypot(a.x + t * dx - c.x, a.y + t * dy - c.y);
+      if (d < 30 && (!best || d < best.d)) best = { d, s: sAt[i] + t * lens[i] };
+    }
+    if (best) pulls.push({ name: c.label || 'PT', s: best.s });
+  }
+  pulls.sort((p, q) => p.s - q.s);
+  const sections = [];
+  let s0 = 0, from = 'Départ';
+  [...pulls.map((p) => p.s), total].forEach((end, k) => {
+    const to = k < pulls.length ? pulls[k].name : 'Arrivée';
+    const deg = bends.filter((b) => sAt[b.j] > s0 + 1e-6 && sAt[b.j] <= end + 1e-6).reduce((t, b) => t + b.deg, 0);
+    sections.push({ from, to, len: end - s0, deg });
+    s0 = end; from = to;
+  });
+  const d = w.mrl ? runSize(w) : 0, di = MRL_INNER[d] || null;
+  const dc = w.mrl ? parseFloat(String(w.mrl.cable || '').replace(',', '.')) : NaN;
+  return {
+    total, segs: n, bends, byAngle, sections,
+    bars: Math.ceil(Math.round(total * 1.1 * 1000) / 3000), couplings: Math.max(0, Math.ceil(Math.round(total * 1000) / 3000) - 1),
+    d, di, cable: dc > 0 ? dc : null, fill: di && dc > 0 ? (dc * dc) / (di * di) : null,
+  };
 }

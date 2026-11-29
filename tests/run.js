@@ -348,13 +348,19 @@ check('Visite : le visiteur ne traverse pas les murs (cercle repoussé à R + e/
 r = run(`(function(){
   var viz = new Viz3D(__cv, { interactive: false }), empty = [];
   Object.keys(BUILDERS3D).forEach(function(k){
-    if (k[0] === '_' || k === 'room' || k === 'level_title') return;
+    if (k[0] === '_' || k === 'room' || k === 'level_title' || k === 'note_text') return;
     viz.clear(); BUILDERS3D[k](viz, { x: 0, y: 0, rot: 45, closed: true, high: true });
     if (!viz.faces.length) empty.push(k);
   });
   return empty;
 })()`);
 check('Chaque composant a un volume 3D', r.length === 0, r.join(', ') || undefined);
+r = run(`(function(){
+  var w = { kind: 'conduit', run: 'mrl', size: 25, mrl: { cable: '7,5' }, points: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 700, y: 300 }] };
+  var s = mrlSummary(w, [{ type: 'pull_box', label: 'PT1', x: 400, y: 150 }]), old = { kind: 'conduit', mrl: { d: 32 }, points: w.points };
+  return [s.total, s.bends.length, s.sections.length, s.sections[0].deg, Math.round(s.fill * 100), runKey(old), runSize(old), mrlLabels(w, 12).length];
+})()`);
+check('Tube MRL coté : tronçons, coudes, sections de tirage, remplissage ; ancien format w.mrl reconnu', r[0] === 10 && r[1] === 2 && r[2] === 2 && r[3] === 90 && r[4] === 11 && r[5] === 'mrl' && r[6] === 32 && r[7] === 5, r.join(' / '));
 r = ex('maison', 'return buildSVG(d.components, d.wires, SYMBOLS, { title: "T2" });');
 check('Export SVG du plan : murs épais, sols, cotations, surfaces',
   r.startsWith('<?xml') && r.includes('stroke-width="9"') && r.includes('fill-opacity="0.14"') && r.includes('5,20 m'));

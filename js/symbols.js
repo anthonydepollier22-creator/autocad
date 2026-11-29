@@ -1298,6 +1298,81 @@ Object.assign(SYMBOLS, {
     },
   },
 });
+// ----- Cheminement sous tube (réseau protégé, tube MRL) ---------------------
+// Le tube lui-même est une goulotte cochée « Tube MRL » dans les Propriétés.
+// Texte redressé : il reste lisible quelle que soit la rotation du symbole.
+function uprightText(ctx, c, txt, x, y, font, align) {
+  if (!txt) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-(((c && c.rot) || 0) * Math.PI) / 180);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.font = font || '600 15px sans-serif';
+  ctx.textAlign = align || 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+// Taille de texte choisie par composant (c.fs), 15 par défaut
+function symFont(c, k, w) { return `${w || 600} ${Math.round((((c && +c.fs) || 15) * (k || 1)) * 10) / 10}px sans-serif`; }
+Object.assign(SYMBOLS, {
+  mrl_end: {
+    name: 'Extrémité de tube (embout)', category: 'Cheminement (tube)', prefix: 'EX', plan: true, ownLabel: true,
+    terminals: [], bbox: { x: -16, y: -16, w: 32, h: 32 },
+    draw(ctx, c) {
+      // le tube arrive par -x ; l'embout plastique coiffe son extrémité
+      line(ctx, -14, -6, 0, -6);
+      line(ctx, -14, 6, 0, 6);
+      line(ctx, 0, -11, 0, 11);
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      // libellé au-delà de l'embout, dans le prolongement du tube
+      const txt = (c && (c.value || c.label)) || '';
+      if (txt) {
+        const r = (((c && c.rot) || 0) * Math.PI) / 180, cx = Math.cos(r), fs = (c && +c.fs) || 15;
+        if (Math.abs(cx) > 0.6) uprightText(ctx, c, txt, 20, 0, symFont(c), cx > 0 ? 'left' : 'right');
+        else uprightText(ctx, c, txt, 22 + fs * 0.6, 0, symFont(c));
+      }
+    },
+  },
+  pull_box: {
+    name: 'Point de tirage (boîte scellée)', category: 'Cheminement (tube)', prefix: 'PT', plan: true, ownLabel: true,
+    terminals: [], bbox: { x: -16, y: -16, w: 32, h: 32 },
+    draw(ctx, c) {
+      ctx.strokeRect(-13, -13, 26, 26);
+      line(ctx, -13, -13, 13, 13);
+      line(ctx, -13, 13, 13, -13);
+      circle(ctx, 13, -13, 4, true); // scellé
+      uprightText(ctx, c, [c && c.label, c && c.value].filter(Boolean).join(' · '), 0, ((c && +c.ls) || 1) * (22 + ((c && +c.fs) || 15) * 0.7), symFont(c));
+    },
+  },
+  roxtec: {
+    name: 'Traversée Roxtec', category: 'Cheminement (tube)', prefix: 'RX', plan: true, ownLabel: true,
+    terminals: [], bbox: { x: -14, y: -46, w: 28, h: 92 },
+    draw(ctx, c) {
+      // paroi traversée (le long de l'axe local y), hachurée hors du cadre
+      ctx.strokeRect(-10, -44, 20, 88);
+      for (let y = -44; y < -18; y += 9) line(ctx, -10, Math.min(y + 9, -18), 10, y);
+      for (let y = 18; y < 44; y += 9) line(ctx, -10, Math.min(y + 9, 44), 10, y);
+      // cadre Roxtec, module et câble au centre
+      ctx.strokeRect(-12, -18, 24, 36);
+      ctx.strokeRect(-7, -11, 14, 22);
+      circle(ctx, 0, 0, 3.5, true);
+      uprightText(ctx, c, [c && c.label, c && c.value].filter(Boolean).join(' · '), 0, ((c && +c.ls) || 1) * (52 + ((c && +c.fs) || 15) * 0.7), symFont(c));
+    },
+  },
+  note_text: {
+    name: 'Texte libre', category: 'Cheminement (tube)', prefix: 'TX', plan: true, noBom: true, ownLabel: true,
+    terminals: [], bbox: { x: -110, y: -16, w: 220, h: 32 },
+    draw(ctx, c) {
+      // plusieurs lignes : séparer par « | »
+      const lines = String((c && c.value) || 'Texte').split('|').map((s) => s.trim()).filter(Boolean);
+      const fs = (c && +c.fs) || 16;
+      lines.forEach((t, i) => uprightText(ctx, c, t, 0, (i - (lines.length - 1) / 2) * fs * 1.3, symFont({ fs }, i ? 0.85 : 1, i ? 400 : 700)));
+    },
+  },
+});
 SYMBOLS.__order = Object.keys(SYMBOLS).filter((k) => !k.startsWith('__'));
 
 // Segments allumés par chiffre (0-9, A-F) pour l'afficheur 7 segments

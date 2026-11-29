@@ -755,6 +755,11 @@ const BUILDERS3D = {
   terminal_block: (v, c) => { v.box(c.x, 0, c.y, 12, 22, 26, '#8a97ab', c.rot || 0); v.box(c.x, 22, c.y, 6, 2, 6, '#c9cdd3', c.rot || 0); },
   earth_pe: (v, c) => { v.box(c.x, 0, c.y, 28, 10, 12, '#2e9e46', c.rot || 0); v.box(c.x, 10, c.y, 20, 3, 8, '#e0c34a', c.rot || 0); },
   folio_ref: (v, c) => { v.box(c.x, 0, c.y, 30, 4, 14, '#d5d9df', c.rot || 0); },
+  // cheminement sous tube : embout, point de tirage scellé, traversée de paroi ; le texte libre n'a pas de volume
+  mrl_end: (v, c) => { v.box(c.x, 230, c.y, 8, 9, 9, '#3b4048', c.rot || 0); },
+  pull_box: (v, c) => { v.box(c.x, 225, c.y, 26, 26, 12, '#9aa3ad', c.rot || 0); v.box(c.x, 251, c.y, 22, 2, 8, '#c9cdd3', c.rot || 0); },
+  roxtec: (v, c) => { v.box(c.x, 210, c.y, 20, 40, 24, '#b5462e', c.rot || 0); v.box(c.x, 220, c.y, 22, 20, 14, '#2b2f36', c.rot || 0); },
+  note_text: () => {},
 
   // ----- Plan de maison : architecture ------------------------------------
   // Porte : huisserie, linteau au-dessus du passage, vantail ouvert à 90°
@@ -1468,7 +1473,7 @@ function _buildHouse(viz, components, walls, conduits, symbols, opts, b) {
       const len = Math.hypot(c.x - a.x, c.y - a.y);
       if (len < 1) continue;
       const ang = (Math.atan2(c.y - a.y, c.x - a.x) * 180) / Math.PI;
-      const r = w.run || 'goulotte';
+      const r = runKey(w);
       if (r !== 'goulotte') { // tubes IRL / MRL et chemins de câbles : posés en hauteur
         if (!full && !opts.xray) continue;
         const sz = runSize(w) / 10, mx = (a.x + c.x) / 2, mz = (a.y + c.y) / 2;

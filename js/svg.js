@@ -92,17 +92,24 @@ function _esc(s) { return String(s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>'
 function buildSVG(components, wires, symbols, meta) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const acc = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
-  for (const c of components) { const b = symbols[c.type].bbox; acc(c.x + b.x, c.y + b.y); acc(c.x + b.x + b.w, c.y + b.y + b.h); }
+  for (const c of components) {
+    const b = symbols[c.type].bbox; acc(c.x + b.x, c.y + b.y); acc(c.x + b.x + b.w, c.y + b.y + b.h);
+    const r = typeof mrlSymExtent === 'function' ? mrlSymExtent(c) : null;
+    if (r) { acc(c.x - r.rx, c.y - r.ry); acc(c.x + r.rx, c.y + r.ry); }
+  }
   for (const w of wires) for (const p of w.points) acc(p.x, p.y);
   if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 400; maxY = 300; }
   const isPlan = wires.some((w) => w.kind === 'wall') && typeof computeRooms === 'function';
-  const pad = isPlan ? 55 : 40; // marge plus large pour les cotations
+  const mrlW = wires.filter((w) => w.kind === 'conduit' && w.mrl && !w.riser);
+  const fsv = Math.max(12, Math.min(40, Math.round(Math.max(maxX - minX, maxY - minY) / 90)));
+  const fz = mrlW.length ? Math.max(1, fsv / 13) : 1; // cartouche lisible sur un long cheminement
+  const pad = isPlan ? 55 : mrlW.length ? 40 + fsv * 3 : 40; // marge plus large pour les cotations
   // Plan : légende des symboles (et des circuits) à droite
   const legend = isPlan && meta && meta.legend && typeof planLegend === 'function' ? planLegend(components, symbols) : null;
   const tags = meta && meta.tags;
   const LW = 320, planRight = maxX + pad;
   const bare = !!(meta && meta.noCartouche); // plan inséré dans un folio qui a son propre cartouche
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad + (bare ? 0 : 60); // marge basse pour le cartouche
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad + (bare ? 0 : 60 * fz); // marge basse pour le cartouche
   if (legend && legend.length) {
     maxX += LW;
     const need = minY + 40 + legend.length * 34 + (tags ? 30 + tags.list.length * 20 : 0) + 80;
@@ -147,9 +154,9 @@ function buildSVG(components, wires, symbols, meta) {
       ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="#6b7788" stroke-width="2" stroke-dasharray="12 9"/>`);
       if (typeof fmtMeters === 'function') ctx.out.push(`<text x="${ctx._n(m.x)}" y="${ctx._n(m.y - 8)}" font-family="sans-serif" font-size="20" font-weight="600" fill="#6b7788" text-anchor="middle">montée ${_esc(fmtMeters(wi.len || 300))}</text>`);
     } else if (wi.kind === 'conduit') {
-      const r = wi.run || 'goulotte', P = (col, w, extra) => ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra || ''}/>`);
+      const r = runKey(wi), P = (col, w, extra) => ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra || ''}/>`);
       if (r === 'cdc') { const wd = Math.max(5, runSize(wi) / 10); P('#6b7788', wd + 3); P('#ffffff', wd); P('#6b7788', 1, ' stroke-dasharray="2 6"'); }
-      else if (r === 'mrl') { P('#4a5563', 5); P('#ffffff', 1.6); }
+      else if (r === 'mrl') { P(MRL_COLOR, 5); P('#ffffff', 1.6); }
       else if (r === 'irl') P('#6b7788', 3, ' stroke-dasharray="14 5"');
       else { P('#6b7788', 8); P('#ffffff', 4.5); }
       const m = r !== 'goulotte' && typeof runLabelAt === 'function' ? runLabelAt(wi) : null;
@@ -235,16 +242,25 @@ function buildSVG(components, wires, symbols, meta) {
     }
   }
 
+  // Tube MRL : longueur réelle des tronçons, repère et angle des coudes
+  for (const w of mrlW) {
+    for (const l of mrlLabels(w, fsv)) {
+      if (l.kind === 'bend') ctx.out.push(`<circle cx="${ctx._n(l.vx)}" cy="${ctx._n(l.vy)}" r="${ctx._n(fsv * 0.3)}" fill="${MRL_COLOR}"/>`);
+      const deg = Math.round((l.angle * 180) / Math.PI);
+      ctx.out.push(`<text x="0" y="0" dy="0.35em" transform="translate(${ctx._n(l.x)} ${ctx._n(l.y)}) rotate(${deg})" font-family="sans-serif" font-size="${fsv}" font-weight="${l.kind === 'bend' ? 700 : 600}" fill="${l.kind === 'bend' ? MRL_COLOR : '#1f2733'}" stroke="#ffffff" stroke-width="${ctx._n(fsv * 0.3)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${_esc(l.text)}</text>`);
+    }
+  }
+
   // Cartouche
   const title = (meta && meta.title) || 'Schéma électrique';
   const author = (meta && meta.author) || '';
   const date = (meta && meta.date) || '';
-  const by = maxY - 50;
+  const by = maxY - 50 * fz, q = (v) => Math.round(v * fz * 100) / 100;
   const cartouche =
-    `<rect x="${minX + 10}" y="${by}" width="${W - 20}" height="40" fill="none" stroke="#111" stroke-width="1.5"/>` +
-    `<text x="${minX + 20}" y="${by + 17}" font-family="sans-serif" font-size="14" font-weight="bold" fill="#111">${_esc(title)}</text>` +
-    `<text x="${minX + 20}" y="${by + 33}" font-family="sans-serif" font-size="11" fill="#444">${_esc([author, date].filter(Boolean).join(' — '))}</text>` +
-    `<text x="${maxX - 20}" y="${by + 33}" font-family="sans-serif" font-size="10" fill="#888" text-anchor="end">ÉlectriCAD</text>`;
+    `<rect x="${minX + q(10)}" y="${by}" width="${W - q(20)}" height="${q(40)}" fill="none" stroke="#111" stroke-width="${q(1.5)}"/>` +
+    `<text x="${minX + q(20)}" y="${by + q(17)}" font-family="sans-serif" font-size="${q(14)}" font-weight="bold" fill="#111">${_esc(title)}</text>` +
+    `<text x="${minX + q(20)}" y="${by + q(33)}" font-family="sans-serif" font-size="${q(11)}" fill="#444">${_esc([author, date].filter(Boolean).join(' — '))}</text>` +
+    `<text x="${maxX - q(20)}" y="${by + q(33)}" font-family="sans-serif" font-size="${q(10)}" fill="#888" text-anchor="end">ÉlectriCAD</text>`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${W} ${H}" width="${W}" height="${H}">` +
