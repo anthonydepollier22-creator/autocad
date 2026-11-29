@@ -41,7 +41,7 @@ const MOUNT_H = {
   socket_wall: 0.3, rj45: 0.3, switch_sa: 1.1, switch_vv_wall: 1.1, dcl: 2.5, wall_light: 1.9, vmc: 2.5,
   radiator: 0.3, oven: 0.9, cooktop: 0.9, washer: 0.3, dishwasher: 0.3, dryer: 0.3, water_heater: 1.2,
   ev_charger: 1.2, panel_house: 1.5, panel_sub: 1.5, shutter: 2.2, switch_shutter: 1.1, pv_inverter: 1.5,
-  socket_ext: 0.4, light_ext: 1.8,
+  socket_ext: 0.4, light_ext: 1.8, freight_lift: 2.5,
 };
 
 // Hauteur de pose d'un appareil (m) : la sienne si elle a été choisie (c.h, en cm), sinon la hauteur usuelle
@@ -65,6 +65,8 @@ const LOADS = {
   dryer: { cls: 'dedicated', P: 2500, circuit: 'Sèche-linge', In: 20, S: 2.5, name: 'Sèche-linge' },
   water_heater: { cls: 'dedicated', P: 3000, circuit: 'Chauffe-eau', In: 20, S: 2.5, name: 'Chauffe-eau' },
   ev_charger: { cls: 'dedicated', P: 7400, circuit: 'Borne de recharge', In: 40, S: 10, typeF: true, name: 'Borne IRVE' },
+  // moteur triphasé (démarrage : courbe D) ; coupure d'entretien cadenassable près de la machinerie
+  freight_lift: { cls: 'dedicated', P: 5500, circuit: 'Monte-charge', In: 16, S: 2.5, curve: 'D', tri: true, name: 'Monte-charge' },
   vmc: { cls: 'dedicated', P: 35, circuit: 'VMC', In: 2, S: 1.5, always: true, name: 'VMC' },
   radiator: { cls: 'heating', P: 1000, name: 'Radiateur' },
   shutter: { cls: 'shutter', P: 150, name: 'Volet roulant' }, // moteur tubulaire, commandé par son inverseur
@@ -271,7 +273,8 @@ function designInstallation(components, wires, board) {
   const design = {
     ok: false, circuits: [], rcds: [], agcp: null, issues: [], area: 0, byDevice: {}, plugs: {},
     installed: 0, probable: 0, cableTotal: 0, panel: null, custom: !!B, orphans: [],
-    supply: { phases: B && B.supply && +B.supply.phases === 3 ? 3 : 1, surge: !!(B && B.supply && B.supply.surge), shed: !!(B && B.supply && B.supply.shed), kva: null, rows: (B && B.supply && +B.supply.rows) || 0, ra: (B && B.supply && +B.supply.ra) || null },
+    // un moteur triphasé sur le plan (monte-charge) : alimentation 400 V
+    supply: { phases: (B ? B.supply && +B.supply.phases === 3 : components.some((c) => LOADS[c.type] && LOADS[c.type].tri)) ? 3 : 1, surge: !!(B && B.supply && B.supply.surge), shed: !!(B && B.supply && B.supply.shed), kva: null, rows: (B && B.supply && +B.supply.rows) || 0, ra: (B && B.supply && +B.supply.ra) || null },
   };
   const tb = components.find((c) => c.type === 'panel_house');
   if (!tb && !B) { design.issues.push({ level: 'err', msg: 'Aucun tableau électrique : place-le (ou lance l’implantation automatique).' }); return design; }
@@ -462,7 +465,7 @@ function designInstallation(components, wires, board) {
       for (const c of byRoom(D.filter((c) => LOADS[c.type] && LOADS[c.type].cls === 'dedicated'))) {
         const s = LOADS[c.type];
         const same = circuits.filter((x) => x.appliance === c.type).length;
-        add({ kind: 'dedicated', appliance: c.type, name: s.circuit + (same ? ' ' + (same + 1) : ''), In: s.In, S: s.S, devices: [c], rooms: roomName(roomOf(c)), points: 1, typeA: !!s.typeA, typeF: !!s.typeF, contactor: c.type === 'water_heater' ? 'hc' : null });
+        add({ kind: 'dedicated', appliance: c.type, name: s.circuit + (same ? ' ' + (same + 1) : ''), In: s.In, S: s.S, devices: [c], rooms: roomName(roomOf(c)), points: 1, typeA: !!s.typeA, typeF: !!s.typeF, contactor: c.type === 'water_heater' ? 'hc' : null, ...(s.curve ? { curve: s.curve } : {}), ...(s.tri && design.supply.phases === 3 ? { phase: '3P' } : {}) });
       }
       // Production photovoltaïque : l'onduleur posé sur le plan a son circuit dédié, protégé par un
       // disjoncteur différentiel 30 mA type A en tête (sous l'AGCP) ; calibre d'après sa puissance

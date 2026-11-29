@@ -274,6 +274,16 @@ l'éditeur du tableau, **avec ou sans plan** :
   triphasé, peigne à quatre barres (L1 marron, L2 noir, L3 gris, N bleu), chaque
   circuit sur sa phase et départs 3P+N ;
   le métré ajoute les conducteurs de liaison. Export SVG et DXF ;
+- **Locaux industriels et techniques** : l'outil Goulotte trace aussi des **tubes IRL**
+  (PVC rigide), des **tubes MRL** (acier rigide) et des **chemins de câbles** (dalle
+  perforée), chacun avec son diamètre ou sa largeur (panneau Propriétés ; le dernier choix
+  vaut pour les tracés suivants), dessinés et étiquetés sur le plan (« MRL Ø 25 »,
+  « CDC 300 »), posés en hauteur en 3D, sur leurs calques DXF (TUBES-IRL, TUBES-MRL,
+  CHEMINS-CABLES) et au métré par taille avec leurs accessoires (coudes et manchons,
+  colliers, consoles, éclisses). **Monte-charge** (palette Implantation) : gaine et
+  cabine sur le plan et en 3D, moteur triphasé sur son départ 3P+N en courbe D
+  (l'alimentation passe en 400 V), interrupteur-sectionneur cadenassable d'entretien
+  au métré ;
 - **Points extérieurs** : prise étanche IP44 à clapet et applique IP44 à détecteur de
   mouvement, posées sur le plan ou en 3D sur la façade (boutons « Prise ext. » et
   « Applique ext. ») ; circuits dédiés « Prises extérieures » (C20, 2,5 mm²) et
@@ -894,7 +904,7 @@ python3 -m http.server 8000
 node tests/run.js
 ```
 
-226 vérifications sans dépendance : valeurs numériques de chaque simulation
+227 vérifications sans dépendance : valeurs numériques de chaque simulation
 (loi d'Ohm, LED, transistor, charge RC, redresseur, −3 dB du filtre, tables de
 vérité, compteurs), surfaces et conformité NF C 15-100 du plan de maison (y compris
 les cas non conformes), **les 6 types de maison** (pièces fermées, conformes, mobilier

@@ -13,6 +13,27 @@
  */
 
 const PLAN_UNITS_PER_M = 100;
+
+// Cheminements des câbles : goulotte (plinthe technique), tube IRL (PVC rigide), tube MRL
+// (acier rigide : locaux techniques, industriels, parkings), chemin de câbles (dalle perforée)
+const RUN_TYPES = {
+  goulotte: { label: 'Goulotte / plinthe technique', short: 'Goulotte' },
+  irl: { label: 'Tube IRL (PVC rigide)', short: 'IRL', unit: 'Ø', sizes: [16, 20, 25, 32, 40, 50], def: 20 },
+  mrl: { label: 'Tube MRL (acier rigide)', short: 'MRL', unit: 'Ø', sizes: [16, 20, 25, 32, 40, 50], def: 25 },
+  cdc: { label: 'Chemin de câbles (dalle perforée)', short: 'CDC', unit: 'mm', sizes: [50, 100, 150, 200, 300, 400, 500, 600], def: 200 },
+};
+function runType(w) { return RUN_TYPES[(w && w.run) || 'goulotte'] || RUN_TYPES.goulotte; }
+function runSize(w) { const T = runType(w); return T.sizes ? (T.sizes.includes(+w.size) ? +w.size : T.def) : 0; }
+function runLabel(w) { const T = runType(w); if (!T.sizes) return T.short; const s = runSize(w); return T.unit === 'Ø' ? `${T.short} Ø ${s}` : `${T.short} ${s}`; }
+// Milieu du plus long segment d'un cheminement (pour son étiquette)
+function runLabelAt(w) {
+  let best = null, bl = -1;
+  for (let i = 1; i < w.points.length; i++) {
+    const a = w.points[i - 1], b = w.points[i], l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (l > bl) { bl = l; best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  }
+  return best;
+}
 const ROOM_STEP = 10; // résolution de la détection des pièces (10 cm)
 
 // Types de pièces reconnus d'après le nom de l'étiquette.

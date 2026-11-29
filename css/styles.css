@@ -1091,8 +1091,8 @@ body.light .day-sec { --dc7: #4a3aa7; }
 }
 
 /* Propriétés d'un mur */
-#prop-wall[hidden] { display: none; }
-#prop-wall select {
+#prop-wall[hidden], #prop-run[hidden] { display: none; }
+#prop-wall select, #prop-run select {
   width: 100%; margin-top: 5px; padding: 7px 8px; background: var(--bg); border: 1px solid var(--border);
   border-radius: 7px; color: var(--text); font-size: 13px; font-family: inherit;
 }

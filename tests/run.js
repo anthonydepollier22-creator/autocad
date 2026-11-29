@@ -1471,6 +1471,22 @@ r = run(`(function(){
 })()`);
 check('Nouvelle maison, option « Points extérieurs » : prise IP44 et applique à détecteur dehors, près de l’entrée, sur leurs circuits (5 types de maison)', r === 'ok,ok,ok,ok,ok', r);
 
+// Locaux industriels : tubes IRL / MRL, chemin de câbles (type, taille, métré, DXF, SVG) et monte-charge triphasé
+r = run(`(function(){
+  var h = JSON.parse(JSON.stringify(getExampleData('maison-t3')));
+  var x0 = Math.min.apply(null, h.components.map(function(c){ return c.x; })), y0 = Math.min.apply(null, h.components.map(function(c){ return c.y; }));
+  h.components.push({ id: 'mc1', type: 'freight_lift', x: x0 + 150, y: y0 + 150, rot: 0, label: 'MC1', value: '5,5 kW' });
+  h.wires.push({ id: 'r1', kind: 'conduit', run: 'mrl', size: 25, points: [{ x: x0, y: y0 }, { x: x0 + 600, y: y0 }, { x: x0 + 600, y: y0 + 300 }] },
+    { id: 'r2', kind: 'conduit', run: 'cdc', size: 300, points: [{ x: x0, y: y0 + 50 }, { x: x0 + 1200, y: y0 + 50 }] }, { id: 'r3', kind: 'conduit', run: 'irl', size: 20, points: [{ x: x0, y: y0 + 80 }, { x: x0 + 400, y: y0 + 80 }] });
+  var d = designInstallation(h.components, h.wires), mc = d.circuits.find(function(c){ return c.appliance === 'freight_lift'; });
+  var mat = materialList(h.components, h.wires, d).lines.map(function(l){ return l.name + '=' + l.qty; }).join('|');
+  var dxf = buildDXF(h.components, h.wires, SYMBOLS, {}), svg = buildSVG(h.components, h.wires, SYMBOLS, {});
+  return { tri: d.supply.phases, mc: mc && (mc.phase + ' ' + mc.curve + mc.In + ' ' + mc.S), errs: checkBoard(d).filter(function(m){ return m.level === 'err'; }).map(function(m){ return m.msg; }),
+    mrl: /Tube MRL acier rigide Ø 25 \\(longueurs de 3 m\\)=10/.test(mat), cdc: /dalle perforée 300 mm \\(longueurs de 3 m\\)=13/.test(mat), irl: /Tube IRL PVC rigide Ø 20/.test(mat), lock: /cadenassable/.test(mat),
+    dxf: ['TUBES-MRL', 'CHEMINS-CABLES', 'TUBES-IRL'].every(function(l){ return dxf.indexOf(l) > 0; }), svg: ['MRL Ø 25', 'CDC 300', 'IRL Ø 20'].every(function(t){ return svg.indexOf(t) > 0; }), label: runLabel({ run: 'cdc', size: 300 }) };
+})()`);
+check('Locaux industriels : tubes IRL / MRL et chemin de câbles (métré par taille, accessoires, calques DXF, étiquettes) ; monte-charge en 3P+N courbe D, sectionneur d’entretien', r.tri === 3 && r.mc === '3P D16 2.5' && !r.errs.length && r.mrl && r.cdc && r.irl && r.lock && r.dxf && r.svg && r.label === 'CDC 300', JSON.stringify(r));
+
 // Schémas développés : contacteur heures creuses (compteur C1-C2, sélecteur, bobine, deux pôles) et horloge
 r = run(`(function(){
   var h = EXAMPLES.find(function(e){ return e.id === 'maison-t5-td'; }).data, d0 = designInstallation(h.components, h.wires);

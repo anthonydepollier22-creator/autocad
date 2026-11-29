@@ -1098,6 +1098,15 @@ const BUILDERS3D = {
     v.em = e0;
     _light(v, c, m.x + m.nx * 16, 186 + dy, m.z + m.nz * 16, 0.6);
   },
+  // monte-charge : gaine grillagée (montants), cabine, porte palière et machinerie en tête
+  freight_lift: (v, c) => {
+    const H = _wallH(v), r = c.rot || 0, a = (r * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (lx, lz) => [c.x + lx * ca - lz * sa, c.y + lx * sa + lz * ca];
+    for (const [lx, lz] of [[-88, -98], [88, -98], [-88, 98], [88, 98]]) { const [x, z] = P(lx, lz); v.box(x, 0, z, 5, H, 5, '#7d8794', r); }
+    let [x, z] = P(0, -8); v.box(x, 0, z, 150, 220, 165, '#c9ced6', r); // cabine
+    [x, z] = P(0, 99); v.box(x, 0, z, 110, 215, 3, '#8a939f', r);       // porte palière
+    [x, z] = P(0, 0); v.box(x, H - 22, z, 176, 20, 196, '#5d6672', r);   // machinerie
+  },
   // extérieur : prise étanche à clapet, applique à détecteur
   socket_ext: (v, c) => {
     const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 5 : 35;
@@ -1459,6 +1468,17 @@ function _buildHouse(viz, components, walls, conduits, symbols, opts, b) {
       const len = Math.hypot(c.x - a.x, c.y - a.y);
       if (len < 1) continue;
       const ang = (Math.atan2(c.y - a.y, c.x - a.x) * 180) / Math.PI;
+      const r = w.run || 'goulotte';
+      if (r !== 'goulotte') { // tubes IRL / MRL et chemins de câbles : posés en hauteur
+        if (!full && !opts.xray) continue;
+        const sz = runSize(w) / 10, mx = (a.x + c.x) / 2, mz = (a.y + c.y) / 2;
+        if (r === 'cdc') {
+          const y = ceilY - 24, nx = -(c.y - a.y) / len, nz = (c.x - a.x) / len;
+          viz.box(mx, y, mz, len + 2, 1.2, sz, '#b9c0c8', ang); // dalle perforée
+          for (const k of [-1, 1]) viz.box(mx + nx * k * sz / 2, y, mz + nz * k * sz / 2, len + 2, 6, 0.8, '#a6aeb8', ang); // rebords
+        } else viz.box(mx, ceilY - 8 - sz, mz, len + sz, sz, sz, r === 'mrl' ? '#9aa3ad' : '#d4d8de', ang);
+        continue;
+      }
       const high = !nearWall({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
       if (high && !full && !opts.xray) continue;
       const y = high ? ceilY : 1;

@@ -37,6 +37,8 @@ class Editor {
 
     // Vue : transformation monde -> écran
     this.view = { x: 0, y: 0, scale: 1 };
+    // Cheminement tracé par l'outil goulotte : goulotte, tube IRL / MRL ou chemin de câbles
+    this.runDefault = { run: 'goulotte', size: 0 };
 
     // Modèle de document
     this.components = []; // { id, type, x, y, rot, label, value }
@@ -187,6 +189,7 @@ class Editor {
     if (type === 'breaker' || type === 'rcd' || type === 'agcp' || type === 'ddr' || type === 'isolator') c.closed = true; // conduisent par défaut
     if (type === 'room') c.value = 'Pièce'; // à renommer : Chambre, Séjour, Cuisine…
     if (type === 'pv_inverter') c.value = '3 kWc'; // puissance crête du champ (modifiable)
+    if (type === 'freight_lift') c.value = '5,5 kW'; // puissance du moteur (modifiable)
     this.components.push(c);
     // tableau divisionnaire : les goulottes repartent aussi de lui vers les appareils de sa pièce
     if (type === 'panel_sub' && typeof autoConduits === 'function' && this.wires.some((w) => w.kind === 'conduit')) {
@@ -585,7 +588,7 @@ class Editor {
     if (this.wireDraft && this.wireDraft.points.length >= 2) {
       const w = { id: this.uid(), points: this.wireDraft.points };
       if (this.tool === 'wall') w.kind = 'wall';
-      else if (this.tool === 'conduit') w.kind = 'conduit';
+      else if (this.tool === 'conduit') { w.kind = 'conduit'; if (this.runDefault.run !== 'goulotte') { w.run = this.runDefault.run; w.size = this.runDefault.size; } }
       this.wires.push(w);
       this.wireDraft = null;
       this.pushHistory();
@@ -849,13 +852,26 @@ class Editor {
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillText(`montée ${fmtMeters(w.len || 300)}`, m.x, m.y - 8);
     } else if (w.kind === 'conduit') {
-      // Goulotte / chemin de câbles : double ligne (tube creux)
-      ctx.strokeStyle = selected || hovered ? col : this.colors.label;
-      ctx.lineWidth = 8;
-      path();
-      ctx.strokeStyle = this.colors.bg;
-      ctx.lineWidth = 4.5;
-      path();
+      // Goulotte : double ligne ; tube IRL : tirets ; tube MRL : trait épais ; chemin de câbles : à sa largeur
+      const c0 = selected || hovered ? col : this.colors.label, r = w.run || 'goulotte';
+      if (r === 'cdc') {
+        const wd = Math.max(5, runSize(w) / 10);
+        ctx.strokeStyle = c0; ctx.lineWidth = wd + 3; path();
+        ctx.strokeStyle = this.colors.bg; ctx.lineWidth = wd; path();
+        ctx.strokeStyle = c0; ctx.lineWidth = 1; ctx.setLineDash([2, 6]); path(); ctx.setLineDash([]);
+      } else if (r === 'mrl') {
+        ctx.strokeStyle = c0; ctx.lineWidth = 5; path();
+        ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1.6; path();
+      } else if (r === 'irl') {
+        ctx.strokeStyle = c0; ctx.lineWidth = 3; ctx.setLineDash([14, 5]); path(); ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = c0; ctx.lineWidth = 8; path();
+        ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 4.5; path();
+      }
+      if (r !== 'goulotte') {
+        const m = runLabelAt(w);
+        if (m) { ctx.font = '600 12px sans-serif'; ctx.fillStyle = c0; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(w), m.x, m.y - Math.max(6, runSize(w) / 20 + 4)); }
+      }
     } else {
       ctx.strokeStyle = col;
       ctx.lineWidth = selected || hovered ? lw * 1.4 : lw;
@@ -1315,8 +1331,12 @@ class Editor {
       if (wi.kind === 'wall') { ctx.strokeStyle = '#1f2733'; ctx.lineWidth = 9; path(); }
       else if (wi.kind === 'conduit' && wi.riser) { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 2; ctx.setLineDash([12, 9]); path(); ctx.setLineDash([]); }
       else if (wi.kind === 'conduit') {
-        ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 8; path();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.5; path();
+        const r = wi.run || 'goulotte';
+        if (r === 'cdc') { const wd = Math.max(5, runSize(wi) / 10); ctx.strokeStyle = '#6b7788'; ctx.lineWidth = wd + 3; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = wd; path(); }
+        else if (r === 'mrl') { ctx.strokeStyle = '#4a5563'; ctx.lineWidth = 5; path(); }
+        else if (r === 'irl') { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 3; ctx.setLineDash([14, 5]); path(); ctx.setLineDash([]); }
+        else { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 8; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.5; path(); }
+        if (r !== 'goulotte') { const m = runLabelAt(wi); if (m) { ctx.fillStyle = '#333'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(wi), m.x, m.y - Math.max(6, runSize(wi) / 20 + 4)); } }
       } else { ctx.strokeStyle = '#111'; ctx.lineWidth = 2; path(); }
     }
     // composants

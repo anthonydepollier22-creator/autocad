@@ -1229,12 +1229,47 @@ document.addEventListener('DOMContentLoaded', () => {
   pw.ext.addEventListener('change', () => wallEdit((w) => { if (pw.ext.checked) w.ext = true; else delete w.ext; }));
   pw.doub.addEventListener('change', () => wallEdit((w) => { w.doublage = pw.doub.checked; }));
 
+  // Propriétés d'un cheminement (goulotte, tube IRL / MRL, chemin de câbles) ; avec l'outil
+  // Goulotte actif et rien de sélectionné : le type des prochains tracés
+  const pr = { box: document.getElementById('prop-run'), title: document.getElementById('pr-title'), len: document.getElementById('pr-len'), run: document.getElementById('pr-run'),
+    size: document.getElementById('pr-size'), sizeWrap: document.getElementById('pr-size-wrap'), sizeLbl: document.getElementById('pr-size-lbl'), note: document.getElementById('pr-note') };
+  const RUN_NOTES = { goulotte: 'Plinthe technique ou goulotte d’appareillage, le long des murs.', irl: 'Tube isolant rigide, en apparent sur colliers (locaux techniques, garages, caves).',
+    mrl: 'Tube acier rigide : protection mécanique renforcée (ateliers, parkings, zones de circulation d’engins).', cdc: 'Dalle perforée en hauteur : regroupe les câbles des départs (locaux industriels, faux plafonds).' };
+  const selRun = () => { const ids = [...editor.selection]; return ids.length === 1 ? editor.wires.find((w) => w.id === ids[0] && w.kind === 'conduit' && !w.riser) : null; };
+  function fillRunSizes(run, size) {
+    const T = RUN_TYPES[run] || RUN_TYPES.goulotte;
+    pr.sizeWrap.style.display = T.sizes ? '' : 'none';
+    if (!T.sizes) return;
+    pr.sizeLbl.textContent = T.unit === 'Ø' ? 'Diamètre' : 'Largeur';
+    pr.size.innerHTML = T.sizes.map((s) => `<option value="${s}"${s === (size || T.def) ? ' selected' : ''}>${T.unit === 'Ø' ? 'Ø ' + s + ' mm' : s + ' mm'}</option>`).join('');
+  }
+  function showRunProps(w, asDefault) {
+    pr.box.hidden = !w && !asDefault;
+    if (pr.box.hidden) return;
+    const run = w ? w.run || 'goulotte' : editor.runDefault.run, size = w ? runSize(w) : editor.runDefault.size;
+    pr.title.textContent = w ? 'Cheminement' : 'Prochains tracés (outil Goulotte)';
+    let L = 0;
+    if (w) for (let i = 1; i < w.points.length; i++) L += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y);
+    pr.len.textContent = w ? fmtMeters(L) : '';
+    pr.run.value = run; fillRunSizes(run, size); pr.note.textContent = RUN_NOTES[run] || '';
+  }
+  const runEdit = () => {
+    const run = pr.run.value, T = RUN_TYPES[run], size = T.sizes ? +pr.size.value || T.def : 0;
+    editor.runDefault = { run, size }; // les prochains tracés suivent le dernier choix
+    const w = selRun();
+    if (w) { if (run === 'goulotte') { delete w.run; delete w.size; } else { w.run = run; w.size = size; } editor.pushHistory(); editor.render(); }
+    showRunProps(w, !w);
+  };
+  pr.run.addEventListener('change', () => { fillRunSizes(pr.run.value, 0); runEdit(); });
+  pr.size.addEventListener('change', runEdit);
+
   editor.onChange = () => {
     // propriétés
     const sel = [...editor.selection].map((id) => editor.components.find((c) => c.id === id)).filter(Boolean);
-    const wsel = sel.length ? null : selWall();
+    const wsel = sel.length ? null : selWall(), rsel = sel.length ? null : selRun();
     showWallProps(wsel);
-    if (wsel) { propBox.style.display = 'none'; propEmpty.style.display = 'none'; }
+    showRunProps(rsel, !rsel && !sel.length && !wsel && editor.tool === 'conduit');
+    if (wsel || rsel || (!sel.length && editor.tool === 'conduit')) { propBox.style.display = 'none'; propEmpty.style.display = 'none'; }
     else if (sel.length === 1) {
       propBox.style.display = 'block'; propEmpty.style.display = 'none';
       const sym = SYMBOLS[sel[0].type];

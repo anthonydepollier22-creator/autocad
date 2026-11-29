@@ -975,6 +975,19 @@ Object.assign(SYMBOLS, {
       ctx.beginPath(); ctx.moveTo(6, 9); ctx.quadraticCurveTo(9.5, 3, 12.5, 8.5); ctx.quadraticCurveTo(15.5, 14, 19, 7); ctx.stroke(); // alternatif
     },
   },
+  // Monte-charge : gaine (cabine en croix, porte côté palier) et son moteur triphasé
+  freight_lift: {
+    name: 'Monte-charge (gaine et moteur)', category: 'Implantation élec.', prefix: 'MC', plan: true,
+    terminals: [{ x: 0, y: 0 }], bbox: { x: -90, y: -100, w: 180, h: 200 },
+    draw(ctx) {
+      ctx.strokeRect(-90, -100, 180, 200);
+      ctx.strokeRect(-75, -85, 150, 165); // cabine
+      line(ctx, -75, -85, 75, 80); line(ctx, -75, 80, 75, -85);
+      line(ctx, -55, 100, 55, 100); line(ctx, -55, 94, 55, 94); // porte palière
+      ctx.save(); ctx.fillStyle = ctx.strokeStyle; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('MC', 0, -40); ctx.restore();
+    },
+  },
   gtl: {
     name: 'GTL (gaine technique)', category: 'Implantation élec.', prefix: 'GTL', plan: true,
     terminals: [{ x: 0, y: 0 }], bbox: { x: -20, y: -60, w: 40, h: 120 },

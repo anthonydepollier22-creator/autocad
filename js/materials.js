@@ -25,7 +25,12 @@ const MAT_PRICES = {
   lep: 32, les: 16,     // liaisons équipotentielles : principale (10 mm², colliers), supplémentaire d'une salle d'eau (4 mm², colliers)
   cable: { 1.5: 0.82, 2.5: 1.18, 4: 2.1, 6: 3.25, 10: 5.6, 16: 8.9 }, // gaine ICTA préfilée 3G…, €/m
   conduit: 4.6,         // goulotte / plinthe technique, €/m
-  socket: 4.9, socketExt: 12.9, lightExt: 34.9, switchSa: 5.2, switchVv: 6.4, push: 5.9, dcl: 3.6, rj45: 12.5, cableOut32: 9.5, cableOut20: 6.5, smoke: 19.9,
+  irl: { 16: 1.2, 20: 1.5, 25: 2.1, 32: 3.2, 40: 4.6, 50: 6.5 },   // tube IRL PVC rigide, €/m
+  mrl: { 16: 4.5, 20: 5.6, 25: 7.4, 32: 10.5, 40: 14, 50: 19 },     // tube MRL acier rigide, €/m
+  irlFit: 0.9, mrlFit: 3.8, clip: 0.45,                             // coude ou manchon, collier
+  cdc: { 50: 8, 100: 10, 150: 12, 200: 15, 300: 20, 400: 25, 500: 30, 600: 36 }, // dalle perforée, €/m
+  cdcSupport: 6.5, cdcSplice: 2.4,                                  // console ou suspente, éclisse
+  socket: 4.9, lockSwitch: 68, socketExt: 12.9, lightExt: 34.9, switchSa: 5.2, switchVv: 6.4, push: 5.9, dcl: 3.6, rj45: 12.5, cableOut32: 9.5, cableOut20: 6.5, smoke: 19.9,
   box: 0.65, boxDcl: 3.2, boxPlaco: 0.95, boxAir: 1.9, // boîtes : maçonnerie, cloison sèche, étanche à l'air (doublage)
   gtl: 95,
   vdiBox: 185, cat6: 0.78, patch: 3.5, // coffret de communication grade 2TV, câble catégorie 6 (€/m), cordon
@@ -142,12 +147,29 @@ function materialList(components, wires, design) {
     add('Câbles et conduits', 'Fourreau TPC rouge Ø 63 (liaison enterrée)', Math.ceil(bur * 1.1), 'm', P.tpc, 'tranchée de 0,50 m au moins');
     add('Câbles et conduits', 'Grillage avertisseur rouge', Math.ceil(bur * 1.1), 'm', P.mesh);
   }
-  const conduitLen = wires.filter((w) => w.kind === 'conduit').reduce((s, w) => {
-    if (w.riser) return s + (w.len || 300); // montée d'étage : hauteur réelle, pas l'écart entre les plans
-    for (let i = 1; i < w.points.length; i++) s += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y);
-    return s;
-  }, 0) / PLAN_UNITS_PER_M;
+  // Cheminements : goulottes, tubes IRL / MRL, chemins de câbles — longueur par type et taille
+  const runLen = (w) => { let s = 0; for (let i = 1; i < w.points.length; i++) s += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y); return s / PLAN_UNITS_PER_M; };
+  const runs = wires.filter((w) => w.kind === 'conduit');
+  const conduitLen = runs.filter((w) => w.riser || !w.run || w.run === 'goulotte').reduce((s, w) => s + (w.riser ? (w.len || 300) / PLAN_UNITS_PER_M : runLen(w)), 0); // montée d'étage : hauteur réelle
   add('Câbles et conduits', 'Goulotte / plinthe technique', Math.ceil(conduitLen), 'm', P.conduit);
+  const byRun = {};
+  for (const w of runs.filter((x) => !x.riser && x.run && x.run !== 'goulotte' && typeof RUN_TYPES !== 'undefined' && RUN_TYPES[x.run])) {
+    const k = w.run + '|' + runSize(w), o = byRun[k] || (byRun[k] = { run: w.run, size: runSize(w), L: 0, bends: 0 });
+    o.L += runLen(w); o.bends += Math.max(0, w.points.length - 2);
+  }
+  for (const k of Object.keys(byRun).sort()) {
+    const o = byRun[k], L = Math.ceil(o.L * 1.05);
+    if (o.run === 'cdc') {
+      add('Câbles et conduits', `Chemin de câbles dalle perforée ${o.size} mm (longueurs de 3 m)`, L, 'm', P.cdc[o.size] || 20, `${String(Math.round(o.L * 10) / 10).replace(".", ",")} m mesurés + 5 %`);
+      add('Câbles et conduits', `Consoles ou suspentes ${o.size} mm (une tous les 1,5 m)`, Math.ceil(o.L / 1.5) + 1, 'u', P.cdcSupport, 'estimation');
+      add('Câbles et conduits', `Éclisses et angles ${o.size} mm`, Math.ceil(o.L / 3) + o.bends, 'u', P.cdcSplice);
+    } else {
+      const mrl = o.run === 'mrl', T = mrl ? 'Tube MRL acier rigide' : 'Tube IRL PVC rigide';
+      add('Câbles et conduits', `${T} Ø ${o.size} (longueurs de 3 m)`, L, 'm', (mrl ? P.mrl : P.irl)[o.size] || 5, `${String(Math.round(o.L * 10) / 10).replace(".", ",")} m mesurés + 5 %`);
+      add('Câbles et conduits', `Coudes et manchons ${mrl ? 'MRL' : 'IRL'} Ø ${o.size}`, o.bends + Math.ceil(o.L / 3), 'u', mrl ? P.mrlFit : P.irlFit);
+      add('Câbles et conduits', `Colliers ou brides Ø ${o.size} (un tous les 0,8 m)`, Math.ceil(o.L / 0.8) + 1, 'u', P.clip, 'estimation');
+    }
+  }
   add('Câbles et conduits', 'Gaine technique logement (GTL)', count('gtl'), 'u', P.gtl);
 
   // --- Appareillage --------------------------------------------------------------
@@ -160,6 +182,7 @@ function materialList(components, wires, design) {
   add('Appareillage', 'Boîte de raccordement du moteur de volet (coffre)', count('shutter'), 'u', P.box);
   add('Appareillage', 'Point de centre DCL (douille + fiche)', count('dcl') + count('wall_light'), 'u', P.dcl);
   add('Appareillage', 'Prise 2P+T étanche IP44 à clapet (extérieur)', count('socket_ext'), 'u', P.socketExt);
+  add('Appareillage', 'Interrupteur-sectionneur 4P cadenassable (coupure d’entretien du monte-charge)', count('freight_lift'), 'u', P.lockSwitch, 'près de la machinerie');
   add('Appareillage', 'Applique extérieure IP44 à détecteur de mouvement', count('light_ext'), 'u', P.lightExt);
   add('Appareillage', 'Prise RJ45 grade 2TV', count('rj45'), 'u', P.rj45);
   add('Appareillage', 'Sortie de câble 32 A (plaque)', count('cooktop'), 'u', P.cableOut32);

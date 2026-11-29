@@ -257,6 +257,21 @@
           <label class="check-row" id="pw-doub-wrap"><input type="checkbox" id="pw-doub" /> Doublage placo (isolant + plaque)</label>
           <p class="pw-note" id="pw-note"></p>
         </div>
+        <div id="prop-run" class="props" hidden>
+          <div class="prop-type"><span id="pr-title">Cheminement</span> <span id="pr-len" class="pw-len"></span></div>
+          <label>Type
+            <select id="pr-run">
+              <option value="goulotte">Goulotte / plinthe technique</option>
+              <option value="irl">Tube IRL (PVC rigide)</option>
+              <option value="mrl">Tube MRL (acier rigide)</option>
+              <option value="cdc">Chemin de câbles (dalle perforée)</option>
+            </select>
+          </label>
+          <label id="pr-size-wrap"><span id="pr-size-lbl">Diamètre</span>
+            <select id="pr-size"></select>
+          </label>
+          <p class="pw-note" id="pr-note"></p>
+        </div>
         <div id="props" class="props" style="display:none">
           <div class="prop-type" id="prop-type"></div>
           <label id="prop-label-wrap">Référence

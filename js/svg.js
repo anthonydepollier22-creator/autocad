@@ -147,8 +147,13 @@ function buildSVG(components, wires, symbols, meta) {
       ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="#6b7788" stroke-width="2" stroke-dasharray="12 9"/>`);
       if (typeof fmtMeters === 'function') ctx.out.push(`<text x="${ctx._n(m.x)}" y="${ctx._n(m.y - 8)}" font-family="sans-serif" font-size="20" font-weight="600" fill="#6b7788" text-anchor="middle">montée ${_esc(fmtMeters(wi.len || 300))}</text>`);
     } else if (wi.kind === 'conduit') {
-      ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="#6b7788" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`);
-      ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+      const r = wi.run || 'goulotte', P = (col, w, extra) => ctx.out.push(`<path d="${pathOf(wi)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra || ''}/>`);
+      if (r === 'cdc') { const wd = Math.max(5, runSize(wi) / 10); P('#6b7788', wd + 3); P('#ffffff', wd); P('#6b7788', 1, ' stroke-dasharray="2 6"'); }
+      else if (r === 'mrl') { P('#4a5563', 5); P('#ffffff', 1.6); }
+      else if (r === 'irl') P('#6b7788', 3, ' stroke-dasharray="14 5"');
+      else { P('#6b7788', 8); P('#ffffff', 4.5); }
+      const m = r !== 'goulotte' && typeof runLabelAt === 'function' ? runLabelAt(wi) : null;
+      if (m) ctx.out.push(`<text x="${ctx._n(m.x)}" y="${ctx._n(m.y - Math.max(6, runSize(wi) / 20 + 4))}" font-family="sans-serif" font-size="12" font-weight="600" fill="#4a5563" text-anchor="middle">${_esc(runLabel(wi))}</text>`);
     } else {
       ctx.beginPath();
       wi.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
