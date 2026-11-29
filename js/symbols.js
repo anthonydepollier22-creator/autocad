@@ -988,6 +988,50 @@ Object.assign(SYMBOLS, {
       ctx.fillText('MC', 0, -40); ctx.restore();
     },
   },
+  // Atelier : prise industrielle P17 (CEE, rouge 400 V), machine-outil triphasée, luminaire
+  // industriel suspendu et bloc autonome d'éclairage de sécurité (BAES)
+  socket_p17: {
+    name: 'Prise industrielle P17 3P+N+T 32 A', category: 'Implantation élec.', prefix: 'PI', plan: true,
+    terminals: [{ x: 0, y: 0 }], bbox: { x: -16, y: -27, w: 32, h: 41 },
+    draw(ctx) {
+      ctx.strokeRect(-14, -10, 28, 22);
+      ctx.beginPath(); ctx.arc(0, -10, 9, Math.PI, 2 * Math.PI); ctx.stroke();
+      line(ctx, 0, -19, 0, -25); line(ctx, -6, -25, 6, -25); // terre
+      ctx.save(); ctx.fillStyle = ctx.strokeStyle; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('3P', 0, 2); ctx.restore();
+    },
+  },
+  machine_tri: {
+    name: 'Machine-outil triphasée', category: 'Implantation élec.', prefix: 'MA', plan: true,
+    terminals: [{ x: 0, y: 0 }], bbox: { x: -40, y: -30, w: 80, h: 60 },
+    draw(ctx) {
+      ctx.strokeRect(-40, -30, 80, 60);
+      circle(ctx, -4, 0, 16);
+      circle(ctx, 28, -18, 6, true); // arrêt d'urgence
+      ctx.save(); ctx.fillStyle = ctx.strokeStyle; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 15px sans-serif'; ctx.fillText('M', -4, -4);
+      ctx.font = '10px sans-serif'; ctx.fillText('3~', -4, 8); ctx.restore();
+    },
+  },
+  high_bay: {
+    name: 'Luminaire industriel suspendu (cloche LED)', category: 'Implantation élec.', prefix: 'LI', plan: true,
+    terminals: [{ x: 0, y: 0 }], bbox: { x: -20, y: -20, w: 40, h: 40 },
+    draw(ctx) {
+      circle(ctx, 0, 0, 18);
+      circle(ctx, 0, 0, 11);
+      line(ctx, -12.7, -12.7, 12.7, 12.7); line(ctx, -12.7, 12.7, 12.7, -12.7);
+    },
+  },
+  baes: {
+    name: 'BAES (éclairage de sécurité, évacuation)', category: 'Implantation élec.', prefix: 'BS', plan: true,
+    terminals: [{ x: 0, y: 0 }], bbox: { x: -18, y: -11, w: 36, h: 22 },
+    draw(ctx) {
+      ctx.strokeRect(-17, -10, 34, 20);
+      circle(ctx, 0, 0, 7);
+      line(ctx, -5, -5, 5, 5); line(ctx, -5, 5, 5, -5);
+      ctx.beginPath(); ctx.moveTo(-17, 10); ctx.lineTo(-17, -10); ctx.lineTo(-9, 10); ctx.closePath(); ctx.save(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); ctx.restore(); // autonome (repère plein)
+    },
+  },
   gtl: {
     name: 'GTL (gaine technique)', category: 'Implantation élec.', prefix: 'GTL', plan: true,
     terminals: [{ x: 0, y: 0 }], bbox: { x: -20, y: -60, w: 40, h: 120 },

@@ -386,8 +386,9 @@ function roomRuns(info, i) {
 
 // ---- Contrôle NF C 15-100 (simplifié) -------------------------------------
 const NF_SOCKETS = new Set(['socket_wall']);
-const NF_LIGHTS = new Set(['dcl', 'wall_light']);
+const NF_LIGHTS = new Set(['dcl', 'wall_light', 'high_bay']);
 const NF_SWITCHES = new Set(['switch_sa', 'switch_vv_wall']);
+const WORK_EQUIP = new Set(['machine_tri', 'socket_p17', 'freight_lift', 'high_bay']);
 const NF_EQUIP = new Set([...NF_SOCKETS, ...NF_LIGHTS, ...NF_SWITCHES, 'jbox', 'panel_house', 'panel_sub', 'gtl']);
 
 function checkNFC15100(components, wires) {
@@ -456,8 +457,11 @@ function checkNFC15100(components, wires) {
   // Contrôles globaux
   if (info.rooms.length) {
     // Sécurité : un détecteur de fumée au moins (obligatoire depuis 2015)
+    // (logement : une pièce de vie, ou aucun équipement de local de travail sur le plan)
     const daaf = components.filter((c) => c.type === 'smoke_detector');
-    if (!daaf.length) push('err', 'Aucun détecteur de fumée (DAAF) : il est obligatoire dans tout logement.');
+    const dwelling = info.rooms.some((r) => r.type && ['sejour', 'chambre', 'cuisine', 'sdb'].includes(r.type.key)) || !components.some((c) => WORK_EQUIP.has(c.type));
+    if (!daaf.length && dwelling) push('err', 'Aucun détecteur de fumée (DAAF) : il est obligatoire dans tout logement.');
+    else if (!daaf.length) push('ok', 'Local de travail sans logement : le DAAF (logements) n’est pas exigé ; la détection incendie relève du Code du travail et de l’assureur.');
     else push('ok', `${daaf.length} détecteur${daaf.length > 1 ? 's' : ''} de fumée (DAAF).`, daaf[0].id);
     // Communication : une prise RJ45 par pièce principale
     const noRj = info.rooms.filter((room, i) => room.type && ['sejour', 'chambre', 'bureau'].includes(room.type.key) &&
@@ -518,6 +522,9 @@ function checkNFC15100(components, wires) {
   else if (gtl) push('ok', 'Tableau électrique intégré à la GTL.', tb.id);
   if (orphan) push('warn', `${orphan} appareil${orphan > 1 ? 's' : ''} hors de toute pièce identifiée.`);
 
+  // Local de travail (machines, prises industrielles, monte-charge) : éclairage de sécurité
+  if (components.some((c) => WORK_EQUIP.has(c.type)) && !components.some((c) => c.type === 'baes'))
+    push('warn', 'Local de travail : éclairage de sécurité obligatoire (Code du travail, art. R4227-14) — un BAES d’évacuation au-dessus de chaque sortie et à chaque changement de direction (arrêté du 14 décembre 2011).');
   report.ok = report.errors === 0 && info.rooms.length > 0;
   return report;
 }

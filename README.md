@@ -289,6 +289,12 @@ l'éditeur du tableau, **avec ou sans plan** :
   tirage (360° au plus) et taux de remplissage du tube (33 % au plus) ; symboles
   d'extrémité (embout), de **point de tirage** scellé, de **traversée Roxtec** et de
   texte libre (catégorie « Cheminement (tube) ») ;
+- **Équipements d'atelier** : prise industrielle **P17 3P+N+T 32 A** (départ triphasé 32 A
+  en 6 mm²), **machine-outil triphasée** (départ 3P+N courbe D, sectionneur cadenassable et
+  arrêt d'urgence au métré), **luminaire industriel suspendu** (cloche LED, sur l'éclairage
+  du local) et **BAES** d'évacuation, sur le plan, en 3D et au métré ; le contrôle signale
+  l'éclairage de sécurité manquant dans un local de travail (Code du travail, R4227-14) et
+  n'y exige pas le DAAF, réservé aux logements ;
 - **Points extérieurs** : prise étanche IP44 à clapet et applique IP44 à détecteur de
   mouvement, posées sur le plan ou en 3D sur la façade (boutons « Prise ext. » et
   « Applique ext. ») ; circuits dédiés « Prises extérieures » (C20, 2,5 mm²) et
@@ -909,7 +915,7 @@ python3 -m http.server 8000
 node tests/run.js
 ```
 
-228 vérifications sans dépendance : valeurs numériques de chaque simulation
+229 vérifications sans dépendance : valeurs numériques de chaque simulation
 (loi d'Ohm, LED, transistor, charge RC, redresseur, −3 dB du filtre, tables de
 vérité, compteurs), surfaces et conformité NF C 15-100 du plan de maison (y compris
 les cas non conformes), **les 6 types de maison** (pièces fermées, conformes, mobilier

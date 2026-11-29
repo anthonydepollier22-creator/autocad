@@ -41,7 +41,7 @@ const MOUNT_H = {
   socket_wall: 0.3, rj45: 0.3, switch_sa: 1.1, switch_vv_wall: 1.1, dcl: 2.5, wall_light: 1.9, vmc: 2.5,
   radiator: 0.3, oven: 0.9, cooktop: 0.9, washer: 0.3, dishwasher: 0.3, dryer: 0.3, water_heater: 1.2,
   ev_charger: 1.2, panel_house: 1.5, panel_sub: 1.5, shutter: 2.2, switch_shutter: 1.1, pv_inverter: 1.5,
-  socket_ext: 0.4, light_ext: 1.8, freight_lift: 2.5,
+  socket_ext: 0.4, light_ext: 1.8, freight_lift: 2.5, socket_p17: 1.2, machine_tri: 1.0, high_bay: 2.5, baes: 2.2,
 };
 
 // Hauteur de pose d'un appareil (m) : la sienne si elle a été choisie (c.h, en cm), sinon la hauteur usuelle
@@ -67,6 +67,10 @@ const LOADS = {
   ev_charger: { cls: 'dedicated', P: 7400, circuit: 'Borne de recharge', In: 40, S: 10, typeF: true, name: 'Borne IRVE' },
   // moteur triphasé (démarrage : courbe D) ; coupure d'entretien cadenassable près de la machinerie
   freight_lift: { cls: 'dedicated', P: 5500, circuit: 'Monte-charge', In: 16, S: 2.5, curve: 'D', tri: true, name: 'Monte-charge' },
+  // atelier : prise P17 32 A (5G6, 30 mA) et machine-outil (moteur : courbe D) en triphasé
+  socket_p17: { cls: 'dedicated', P: 6000, circuit: 'Prise P17 32 A', In: 32, S: 6, tri: true, name: 'Prise industrielle P17' },
+  machine_tri: { cls: 'dedicated', P: 4000, circuit: 'Machine', In: 16, S: 2.5, curve: 'D', tri: true, name: 'Machine-outil' },
+  high_bay: { cls: 'light', P: 150, name: 'Luminaire industriel' },
   vmc: { cls: 'dedicated', P: 35, circuit: 'VMC', In: 2, S: 1.5, always: true, name: 'VMC' },
   radiator: { cls: 'heating', P: 1000, name: 'Radiateur' },
   shutter: { cls: 'shutter', P: 150, name: 'Volet roulant' }, // moteur tubulaire, commandé par son inverseur

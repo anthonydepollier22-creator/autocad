@@ -190,6 +190,7 @@ class Editor {
     if (type === 'room') c.value = 'Pièce'; // à renommer : Chambre, Séjour, Cuisine…
     if (type === 'pv_inverter') c.value = '3 kWc'; // puissance crête du champ (modifiable)
     if (type === 'freight_lift') c.value = '5,5 kW'; // puissance du moteur (modifiable)
+    if (type === 'machine_tri') c.value = '4 kW';
     this.components.push(c);
     // tableau divisionnaire : les goulottes repartent aussi de lui vers les appareils de sa pièce
     if (type === 'panel_sub' && typeof autoConduits === 'function' && this.wires.some((w) => w.kind === 'conduit')) {

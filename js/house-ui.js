@@ -1330,9 +1330,11 @@ function initHouseUI(app) {
     pv_inverter: { label: 'Onduleur photovoltaïque', wall: true, furn: true, value: '3 kWc' },
     shutter: { label: 'Volet roulant', wall: true },
     socket_ext: { label: 'Prise extérieure (IP44)', wall: true }, light_ext: { label: 'Applique extérieure à détecteur', wall: true },
+    socket_p17: { label: 'Prise P17 32 A', wall: true }, machine_tri: { label: 'Machine-outil', wall: true, furn: true, value: '4 kW' },
+    high_bay: { label: 'Luminaire industriel', ceil: true }, baes: { label: 'BAES', wall: true },
   };
   const IMPLANTED = new Set([...Object.keys(IMPLANT), 'radiator', 'jbox', 'vmc']);
-  const isCeil = (t) => t === 'dcl' || t === 'smoke_detector' || t === 'vmc';
+  const isCeil = (t) => t === 'dcl' || t === 'smoke_detector' || t === 'vmc' || t === 'high_bay';
   const implantH = () => { const v = +$('v3-implant-h').value; return v > 0 ? v : null; }; // hauteur choisie (cm) ou NF
   function implantHit(p) {
     const sc = viz.scene;
@@ -1553,7 +1555,7 @@ function initHouseUI(app) {
         : ` à ${h}, ${tg.mat ? esc(tg.mat.label.toLowerCase()) + (tg.mat.doublage ? ' → boîte étanche à l’air' : tg.mat.hollow ? ' → boîte cloison sèche' : ' → boîte maçonnerie') : ''}`) +
       (tg.stud ? ` ; décalée de ${Math.max(1, Math.round(tg.stud.by))} cm pour ne pas tomber sur un montant` : '') + '. Annulable (Ctrl+Z).');
   }
-  const WALL_H = new Set(['socket_wall', 'switch_sa', 'switch_vv_wall', 'switch_shutter', 'rj45', 'wall_light', 'socket_ext', 'light_ext']); // hauteur réglable
+  const WALL_H = new Set(['socket_wall', 'switch_sa', 'switch_vv_wall', 'switch_shutter', 'rj45', 'wall_light', 'socket_ext', 'light_ext', 'socket_p17', 'baes']); // hauteur réglable
   function implantHover(id, p) {
     const k = v3.implant;
     let h = '';

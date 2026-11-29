@@ -1493,6 +1493,22 @@ r = run(`(function(){
 })()`);
 check('Locaux industriels : tubes IRL / MRL et chemin de câbles (métré par taille, accessoires, calques DXF, étiquettes) ; monte-charge en 3P+N courbe D, sectionneur d’entretien', r.tri === 3 && r.mc === '3P D16 2.5' && !r.errs.length && r.mrl && r.cdc && r.irl && r.lock && r.dxf && r.svg && r.label === 'CDC 300', JSON.stringify(r));
 
+r = run(`(function(){
+  var h = JSON.parse(JSON.stringify(getExampleData('maison-t3')));
+  var x0 = Math.min.apply(null, h.components.map(function(c){ return c.x; })), y0 = Math.min.apply(null, h.components.map(function(c){ return c.y; }));
+  h.components.push({ id: 'ma1', type: 'machine_tri', x: x0 + 150, y: y0 + 150, rot: 0, label: 'MA1', value: '4 kW' },
+    { id: 'pi1', type: 'socket_p17', x: x0 + 300, y: y0 + 150, rot: 0, label: 'PI1', value: '' }, { id: 'li1', type: 'high_bay', x: x0 + 200, y: y0 + 250, rot: 0, label: 'LI1', value: '' });
+  var d = designInstallation(h.components, h.wires), c = function(t){ var k = d.circuits.find(function(x){ return x.appliance === t; }); return k && (k.phase + ' ' + (k.curve || 'C') + k.In + ' ' + k.S); };
+  var mat = materialList(h.components, h.wires, d).lines.map(function(l){ return l.name + '=' + l.qty; }).join('|');
+  var warn = function(){ return checkNFC15100(h.components, h.wires).global.some(function(m){ return /BAES/.test(m.msg); }); }, w0 = warn();
+  var daaf = checkNFC15100(h.components.filter(function(c){ return c.type !== 'smoke_detector'; }), h.wires).global.some(function(m){ return m.level === 'err' && /DAAF/.test(m.msg); });
+  h.components.push({ id: 'bs1', type: 'baes', x: x0 + 20, y: y0 + 20, rot: 0, label: 'BS1', value: '' });
+  var lc = d.byDevice.li1, lk = lc && d.circuits.find(function(k){ return k.id === lc.circuit; }), lit = !!lk && lk.kind === 'light';
+  return { tri: d.supply.phases, ma: c('machine_tri'), pi: c('socket_p17'), lit: lit, errs: checkBoard(d).filter(function(m){ return m.level === 'err'; }).length,
+    daaf: daaf, mat: /Arrêt d’urgence[^=]*=1/.test(mat) && /cadenassable[^=]*=1/.test(mat) && /P17[^=]*=1/.test(mat) && /cloche[^=]*=1/.test(mat), w0: w0, w1: warn() };
+})()`);
+check('Atelier : machine-outil 3P D16, prise P17 3P C32 en 6 mm², cloche LED sur l’éclairage, arrêt d’urgence et sectionneur au métré, BAES exigé ; DAAF toujours exigé dans un logement', r.tri === 3 && r.ma === '3P D16 2.5' && r.pi === '3P C32 6' && r.lit && !r.errs && r.mat && r.w0 && !r.w1 && r.daaf, JSON.stringify(r));
+
 // Schémas développés : contacteur heures creuses (compteur C1-C2, sélecteur, bobine, deux pôles) et horloge
 r = run(`(function(){
   var h = EXAMPLES.find(function(e){ return e.id === 'maison-t5-td'; }).data, d0 = designInstallation(h.components, h.wires);

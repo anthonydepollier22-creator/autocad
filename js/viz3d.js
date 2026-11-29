@@ -1112,6 +1112,35 @@ const BUILDERS3D = {
     [x, z] = P(0, 99); v.box(x, 0, z, 110, 215, 3, '#8a939f', r);       // porte palière
     [x, z] = P(0, 0); v.box(x, H - 22, z, 176, 20, 196, '#5d6672', r);   // machinerie
   },
+  // atelier : prise P17 rouge (400 V), machine-outil au sol avec son arrêt d'urgence,
+  // cloche LED suspendue, BAES au-dessus des sorties
+  socket_p17: (v, c) => {
+    const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 8 : 112;
+    _mb(v, m, 0, 0, y, 13, 16, 6, '#c8372d');
+    _mb(v, m, 0, 6, y + 4, 9, 9, 4, '#a82b22'); // capot à ressort
+  },
+  machine_tri: (v, c) => {
+    const r = c.rot || 0, a = (r * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (lx, lz) => [c.x + lx * ca - lz * sa, c.y + lx * sa + lz * ca];
+    v.box(c.x, 0, c.y, 76, 85, 54, '#5d7d98', r);                         // bâti
+    let [x, z] = P(-8, 0); v.box(x, 85, z, 44, 34, 34, '#4a6379', r);   // tête
+    [x, z] = P(30, -20); v.box(x, 85, z, 10, 8, 10, '#e2c23a', r);      // boîtier de l'arrêt d'urgence
+    v.cyl(x, 93, z, 3.5, 3, '#d0312d');                                  // coup de poing
+  },
+  high_bay: (v, c) => {
+    const H = _wallH(v), full = !(v.scene && v.scene.cut), top = full ? H : HOUSE3D.H;
+    v.cyl(c.x, top - 30, c.y, 0.5, 30, '#2a2e35', { seg: 6 });
+    v.cyl(c.x, top - 46, c.y, 24, 16, '#8a929c', { r2: 9, seg: 16, capBot: false });
+    const e0 = v.em; v.em = c.__lit ? 1 : 0;
+    v.cyl(c.x, top - 47, c.y, 20, 1, c.__lit ? '#fff4d6' : '#dfe3e8', { seg: 16 });
+    v.em = e0;
+    _light(v, c, c.x, top - 52, c.y, 1.4);
+  },
+  baes: (v, c) => {
+    const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 6 : 214;
+    _mb(v, m, 0, 0, y, 30, 12, 5, '#f3f4f2');
+    _mb(v, m, 0, 5, y + 3, 14, 6, 0.6, '#2f9e44'); // pictogramme d'évacuation
+  },
   // extérieur : prise étanche à clapet, applique à détecteur
   socket_ext: (v, c) => {
     const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 5 : 35;

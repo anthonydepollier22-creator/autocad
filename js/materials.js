@@ -30,7 +30,7 @@ const MAT_PRICES = {
   irlFit: 0.9, mrlFit: 3.8, clip: 0.45,                             // coude ou manchon, collier
   cdc: { 50: 8, 100: 10, 150: 12, 200: 15, 300: 20, 400: 25, 500: 30, 600: 36 }, // dalle perforée, €/m
   cdcSupport: 6.5, cdcSplice: 2.4,                                  // console ou suspente, éclisse
-  socket: 4.9, lockSwitch: 68, socketExt: 12.9, lightExt: 34.9, switchSa: 5.2, switchVv: 6.4, push: 5.9, dcl: 3.6, rj45: 12.5, cableOut32: 9.5, cableOut20: 6.5, smoke: 19.9,
+  socket: 4.9, lockSwitch: 68, p17: 42, estop: 46, highBay: 95, baes: 39, socketExt: 12.9, lightExt: 34.9, switchSa: 5.2, switchVv: 6.4, push: 5.9, dcl: 3.6, rj45: 12.5, cableOut32: 9.5, cableOut20: 6.5, smoke: 19.9,
   box: 0.65, boxDcl: 3.2, boxPlaco: 0.95, boxAir: 1.9, // boîtes : maçonnerie, cloison sèche, étanche à l'air (doublage)
   gtl: 95,
   vdiBox: 185, cat6: 0.78, patch: 3.5, // coffret de communication grade 2TV, câble catégorie 6 (€/m), cordon
@@ -182,7 +182,12 @@ function materialList(components, wires, design) {
   add('Appareillage', 'Boîte de raccordement du moteur de volet (coffre)', count('shutter'), 'u', P.box);
   add('Appareillage', 'Point de centre DCL (douille + fiche)', count('dcl') + count('wall_light'), 'u', P.dcl);
   add('Appareillage', 'Prise 2P+T étanche IP44 à clapet (extérieur)', count('socket_ext'), 'u', P.socketExt);
-  add('Appareillage', 'Interrupteur-sectionneur 4P cadenassable (coupure d’entretien du monte-charge)', count('freight_lift'), 'u', P.lockSwitch, 'près de la machinerie');
+  const locked = count('freight_lift') + count('machine_tri');
+  add('Appareillage', 'Interrupteur-sectionneur 4P cadenassable (coupure d’entretien du monte-charge, des machines)', locked, 'u', P.lockSwitch, 'près de la machinerie ou de la machine');
+  add('Appareillage', 'Prise industrielle P17 3P+N+T 32 A IP44 (saillie)', count('socket_p17'), 'u', P.p17);
+  add('Appareillage', 'Arrêt d’urgence coup de poing (boîtier, déverrouillage par clé)', count('machine_tri'), 'u', P.estop, 'coupure d’urgence à portée de l’opérateur');
+  add('Appareillage', 'Luminaire industriel LED suspendu (cloche 150 W)', count('high_bay'), 'u', P.highBay);
+  add('Appareillage', 'BAES d’évacuation (bloc autonome d’éclairage de sécurité)', count('baes'), 'u', P.baes, 'sur le circuit d’éclairage du local, en amont des interrupteurs');
   add('Appareillage', 'Applique extérieure IP44 à détecteur de mouvement', count('light_ext'), 'u', P.lightExt);
   add('Appareillage', 'Prise RJ45 grade 2TV', count('rj45'), 'u', P.rj45);
   add('Appareillage', 'Sortie de câble 32 A (plaque)', count('cooktop'), 'u', P.cableOut32);
