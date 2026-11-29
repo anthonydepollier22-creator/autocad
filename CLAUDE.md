@@ -5,7 +5,9 @@
 Deux discussions Claude travaillent autour d'ÉlectriCAD. Règles à respecter :
 
 - **ÉlectriCAD (code et appli publiée)** : seule la discussion qui travaille dans ce dépôt
-  modifie le code et publie l'artefact, toujours depuis la dernière version de `main`.
+  modifie le code et publie l'artefact, toujours depuis la dernière version de la branche de
+  référence `claude/gallant-ptolemy-4hp9vr` (le dépôt n'a pas de `main`) : `git pull` avant de
+  modifier, et publication de l'artefact uniquement à partir d'un commit poussé.
 - **L'autre discussion (organisation de chantier)** ne publie jamais l'artefact. Ses demandes
   arrivent par Hazz, en messages à coller.
 - **Format du fichier projet de cheminement**, à garder compatible : conduit avec
