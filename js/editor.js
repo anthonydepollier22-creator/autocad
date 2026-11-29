@@ -870,7 +870,7 @@ class Editor {
         ctx.strokeStyle = c0; ctx.lineWidth = 8; path();
         ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 4.5; path();
       }
-      if (r !== 'goulotte') {
+      if (r !== 'goulotte' && !w.mrl) { // tube coté : repère posé avec ses cotes
         const m = runLabelAt(w);
         if (m) { ctx.font = '600 12px sans-serif'; ctx.fillStyle = c0; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(w), m.x, m.y - Math.max(6, runSize(w) / 20 + 4)); }
       }
@@ -1012,7 +1012,7 @@ class Editor {
     const mrl = this.wires.filter((w) => w.kind === 'conduit' && w.mrl && !w.riser);
     if (!mrl.length || typeof drawMrlLabels !== 'function') return;
     const col = { text: this.colors.comp, halo: this.colors.bg, mark: MRL_COLOR };
-    for (const w of mrl) drawMrlLabels(this.ctx, w, 12 / this.view.scale, col);
+    for (const w of mrl) drawMrlLabels(this.ctx, w, 12 / this.view.scale, col, this.components);
   }
 
   _drawDims() {
@@ -1352,7 +1352,7 @@ class Editor {
         else if (r === 'mrl') { ctx.strokeStyle = MRL_COLOR; ctx.lineWidth = 5; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; path(); }
         else if (r === 'irl') { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 3; ctx.setLineDash([14, 5]); path(); ctx.setLineDash([]); }
         else { ctx.strokeStyle = '#6b7788'; ctx.lineWidth = 8; path(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.5; path(); }
-        if (r !== 'goulotte') { const m = runLabelAt(wi); if (m) { ctx.fillStyle = '#333'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(wi), m.x, m.y - Math.max(6, runSize(wi) / 20 + 4)); } }
+        if (r !== 'goulotte' && !wi.mrl) { const m = runLabelAt(wi); if (m) { ctx.fillStyle = '#333'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(runLabel(wi), m.x, m.y - Math.max(6, runSize(wi) / 20 + 4)); } }
       } else { ctx.strokeStyle = '#111'; ctx.lineWidth = 2; path(); }
     }
     // composants
@@ -1375,7 +1375,7 @@ class Editor {
       }
     }
     // tube MRL : longueurs des tronçons et angles des coudes
-    for (const w of mrlW) drawMrlLabels(ctx, w, fsM, { text: '#1f2733', halo: '#ffffff', mark: MRL_COLOR });
+    for (const w of mrlW) drawMrlLabels(ctx, w, fsM, { text: '#1f2733', halo: '#ffffff', mark: MRL_COLOR }, this.components);
     return cv.toDataURL('image/png');
   }
 

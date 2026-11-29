@@ -633,10 +633,11 @@ function mrlBends(w) {
   }
   return out;
 }
-// Étiquettes : longueur réelle de chaque tronçon (alignée sur le tube) et repère
-// de chaque coude (« C1 · 90° ») posé à l'extérieur du coude. fs : taille du texte.
-function mrlLabels(w, fs) {
+// Étiquettes : longueur réelle de chaque tronçon (alignée sur le tube), repère du tube
+// et repère de chaque coude (« C1 · 90° ») posé à l'extérieur du coude. fs : taille du texte.
+function mrlLabels(w, fs, comps) {
   const P = w.points, out = [];
+  let best = null;
   for (let i = 0; i < P.length - 1; i++) {
     const a = P[i], b = P[i + 1];
     if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
@@ -645,6 +646,17 @@ function mrlLabels(w, fs) {
     if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI;
     else if (ang < -Math.PI / 2 - 1e-9) ang += Math.PI;
     out.push({ kind: 'len', x: (a.x + b.x) / 2 + nx * fs * 1.15, y: (a.y + b.y) / 2 + ny * fs * 1.15, angle: ang, text: fmtMrlLen(mrlSegLen(w, i)) });
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!best || L > best.L) best = { L, a, b, nx, ny, angle: ang };
+  }
+  // repère du tube (« MRL Ø 25 ») : sur le plus long tronçon, de l'autre côté que sa cote,
+  // glissé le long du tronçon pour ne pas recouvrir un symbole (point de tirage, embout…)
+  if (best) {
+    const { a, b, nx, ny } = best, clear = fs * 2.5 + 20;
+    const at = (t) => ({ x: a.x + (b.x - a.x) * t - nx * fs * 1.15, y: a.y + (b.y - a.y) * t - ny * fs * 1.15 });
+    const free = (p) => !(comps || []).some((c) => Math.hypot(c.x - p.x, c.y - p.y) < clear);
+    const p = [0.5, 0.3, 0.7, 0.2, 0.8].map(at).find(free) || at(0.5);
+    out.push({ kind: 'run', x: p.x, y: p.y, angle: best.angle, text: runLabel(w) });
   }
   mrlBends(w).forEach((bd, k) => {
     const a = P[bd.j - 1], b = P[bd.j], c = P[bd.j + 1];
@@ -677,10 +689,10 @@ function mrlSymExtent(c) {
   return { rx: Math.max(half + 10, sx * off), ry: Math.max(fs, cx * off) + 10 };
 }
 // Tracé des étiquettes sur un contexte 2D (éditeur et export PNG)
-function drawMrlLabels(ctx, w, fs, col) {
+function drawMrlLabels(ctx, w, fs, col, comps) {
   ctx.save();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  for (const l of mrlLabels(w, fs)) {
+  for (const l of mrlLabels(w, fs, comps)) {
     if (l.kind === 'bend') {
       ctx.fillStyle = col.mark;
       ctx.beginPath(); ctx.arc(l.vx, l.vy, fs * 0.3, 0, Math.PI * 2); ctx.fill();
@@ -691,7 +703,7 @@ function drawMrlLabels(ctx, w, fs, col) {
     ctx.font = `${l.kind === 'bend' ? 700 : 600} ${fs}px sans-serif`;
     ctx.lineWidth = fs * 0.3; ctx.strokeStyle = col.halo;
     ctx.strokeText(l.text, 0, 0);
-    ctx.fillStyle = l.kind === 'bend' ? col.mark : col.text;
+    ctx.fillStyle = l.kind === 'len' ? col.text : col.mark;
     ctx.fillText(l.text, 0, 0);
     ctx.restore();
   }

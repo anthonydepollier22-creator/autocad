@@ -159,7 +159,7 @@ function buildSVG(components, wires, symbols, meta) {
       else if (r === 'mrl') { P(MRL_COLOR, 5); P('#ffffff', 1.6); }
       else if (r === 'irl') P('#6b7788', 3, ' stroke-dasharray="14 5"');
       else { P('#6b7788', 8); P('#ffffff', 4.5); }
-      const m = r !== 'goulotte' && typeof runLabelAt === 'function' ? runLabelAt(wi) : null;
+      const m = r !== 'goulotte' && !wi.mrl && typeof runLabelAt === 'function' ? runLabelAt(wi) : null; // tube coté : repère posé avec ses cotes
       if (m) ctx.out.push(`<text x="${ctx._n(m.x)}" y="${ctx._n(m.y - Math.max(6, runSize(wi) / 20 + 4))}" font-family="sans-serif" font-size="12" font-weight="600" fill="#4a5563" text-anchor="middle">${_esc(runLabel(wi))}</text>`);
     } else {
       ctx.beginPath();
@@ -244,10 +244,10 @@ function buildSVG(components, wires, symbols, meta) {
 
   // Tube MRL : longueur réelle des tronçons, repère et angle des coudes
   for (const w of mrlW) {
-    for (const l of mrlLabels(w, fsv)) {
+    for (const l of mrlLabels(w, fsv, components)) {
       if (l.kind === 'bend') ctx.out.push(`<circle cx="${ctx._n(l.vx)}" cy="${ctx._n(l.vy)}" r="${ctx._n(fsv * 0.3)}" fill="${MRL_COLOR}"/>`);
       const deg = Math.round((l.angle * 180) / Math.PI);
-      ctx.out.push(`<text x="0" y="0" dy="0.35em" transform="translate(${ctx._n(l.x)} ${ctx._n(l.y)}) rotate(${deg})" font-family="sans-serif" font-size="${fsv}" font-weight="${l.kind === 'bend' ? 700 : 600}" fill="${l.kind === 'bend' ? MRL_COLOR : '#1f2733'}" stroke="#ffffff" stroke-width="${ctx._n(fsv * 0.3)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${_esc(l.text)}</text>`);
+      ctx.out.push(`<text x="0" y="0" dy="0.35em" transform="translate(${ctx._n(l.x)} ${ctx._n(l.y)}) rotate(${deg})" font-family="sans-serif" font-size="${fsv}" font-weight="${l.kind === 'bend' ? 700 : 600}" fill="${l.kind === 'len' ? '#1f2733' : MRL_COLOR}" stroke="#ffffff" stroke-width="${ctx._n(fsv * 0.3)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${_esc(l.text)}</text>`);
     }
   }
 

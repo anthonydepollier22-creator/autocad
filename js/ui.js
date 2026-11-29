@@ -367,7 +367,46 @@ document.addEventListener('DOMContentLoaded', () => {
     const C = window.Capacitor;
     return C && typeof C.nativePromise === 'function' && typeof C.isNativePlatform === 'function' && C.isNativePlatform() ? C : null;
   }
+  // Page publiée dans Claude (artefact) : le cadre ne télécharge pas lui-même, la plateforme
+  // enregistre le fichier après confirmation (capacité « downloads »). Les formats qu'elle
+  // n'accepte pas (DXF, GLB) partent dans une archive .zip qui contient le fichier intact.
+  const HOST_EXT = /\.(gif|png|jpe?g|webp|mp4|webm|txt|json|md|docx|pptx|epub|csv|ttf|html|svg|pdf|xlsx|zip)$/i;
+  let hostSave = null;
+  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { hostSave = d || null; }, () => {}); } catch (_) { /* hors de Claude */ }
+  function saveToHost(blob, name) {
+    const go = (data, fname) => hostSave.save({ filename: fname, data }).then(() => true, (e) => {
+      const code = e && e.code;
+      if (code !== 'declined') showToast(code === 'rate_limited' ? 'Un enregistrement est déjà en attente : réessaie dans un instant.'
+        : code === 'host_unavailable' ? 'Cette application ne peut pas enregistrer de fichier : ouvre le lien dans un navigateur ou sur un ordinateur.'
+        : 'Enregistrement impossible ici' + (code ? ' (' + _escHtml(code) + ')' : '') + '.', 5000);
+      return false;
+    });
+    if (HOST_EXT.test(name)) return go(blob, name);
+    return blob.arrayBuffer().then((buf) => go(zipStore(name, new Uint8Array(buf)), name + '.zip'));
+  }
+  // Archive ZIP d'un seul fichier, sans compression (méthode « stored »), nom en UTF-8
+  let crcTable = null;
+  function crc32(u8) {
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; }
+    }
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function zipStore(name, data) {
+    const fn = new TextEncoder().encode(name), crc = crc32(data), n = data.length, d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const loc = new DataView(new ArrayBuffer(30)), cen = new DataView(new ArrayBuffer(46)), end = new DataView(new ArrayBuffer(22));
+    // en-tête local, entrée du répertoire central, fin de répertoire
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, n, 4], [22, n, 4], [26, fn.length, 2]].forEach(([o, v, k]) => (k === 4 ? loc.setUint32(o, v, true) : loc.setUint16(o, v, true)));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, n, 4], [24, n, 4], [28, fn.length, 2]].forEach(([o, v, k]) => (k === 4 ? cen.setUint32(o, v, true) : cen.setUint16(o, v, true)));
+    [[0, 0x06054b50, 4], [8, 1, 2], [10, 1, 2], [12, 46 + fn.length, 4], [16, 30 + fn.length + n, 4]].forEach(([o, v, k]) => (k === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true)));
+    return new Blob([loc, fn, data, cen, fn, end], { type: 'application/zip' });
+  }
   function download(blob, name) {
+    if (hostSave) { saveToHost(blob, fileName(name)); return; }
     const C = nativeApp();
     if (C) {
       const r = new FileReader();
@@ -393,7 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return E && typeof E.savePDF === 'function' ? E : null;
   }
   // Impression gérée par l'application (Android ou bureau) plutôt que par le navigateur
-  function directPrint() { return !!(nativeApp() || desktopApp()); }
+  function directPrint() { return !!(nativeApp() || desktopApp() || hostSave); }
   // Document HTML à imprimer (dossiers) : impression native dans l'application Android, PDF
   // direct dans l'application de bureau ; renvoie false ailleurs (fenêtre d'impression du navigateur)
   function printHTML(html, title, a3) {
@@ -411,9 +450,14 @@ document.addEventListener('DOMContentLoaded', () => {
         .catch((e) => showToast('PDF impossible : ' + _escHtml((e && e.message) || String(e)), 5000));
       return true;
     }
+    if (hostSave) { // dans Claude : le document s'enregistre en page HTML qui s'imprime à l'ouverture
+      saveToHost(new Blob([html], { type: 'text/html' }), fileName((title || 'ElectriCAD') + '.html'))
+        .then((ok) => ok && showToast('Document enregistré : ouvre la page HTML pour l’imprimer ou l’enregistrer en PDF.', 6000));
+      return true;
+    }
     return false;
   }
-  window.ElectriCADFiles = { download, dataURLBlob, printHTML, nativeApp, directPrint };
+  window.ElectriCADFiles = { download, dataURLBlob, printHTML, nativeApp, directPrint, zipStore };
 
   // --- Panneau de propriétés / barre d'état -------------------------------
   const propBox = document.getElementById('props');

@@ -358,9 +358,9 @@ check('Chaque composant a un volume 3D', r.length === 0, r.join(', ') || undefin
 r = run(`(function(){
   var w = { kind: 'conduit', run: 'mrl', size: 25, mrl: { cable: '7,5' }, points: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 700, y: 300 }] };
   var s = mrlSummary(w, [{ type: 'pull_box', label: 'PT1', x: 400, y: 150 }]), old = { kind: 'conduit', mrl: { d: 32 }, points: w.points };
-  return [s.total, s.bends.length, s.sections.length, s.sections[0].deg, Math.round(s.fill * 100), runKey(old), runSize(old), mrlLabels(w, 12).length];
+  return [s.total, s.bends.length, s.sections.length, s.sections[0].deg, Math.round(s.fill * 100), runKey(old), runSize(old), mrlLabels(w, 12).length, mrlLabels(w, 12).filter(function(l){ return l.kind === 'run'; }).map(function(l){ return l.text + '@' + l.x + ',' + Math.round(l.y); }).join()];
 })()`);
-check('Tube MRL coté : tronçons, coudes, sections de tirage, remplissage ; ancien format w.mrl reconnu', r[0] === 10 && r[1] === 2 && r[2] === 2 && r[3] === 90 && r[4] === 11 && r[5] === 'mrl' && r[6] === 32 && r[7] === 5, r.join(' / '));
+check('Tube MRL coté : tronçons, coudes, sections de tirage, remplissage ; repère MRL Ø 25 à l’opposé de la cote ; ancien format w.mrl reconnu', r[0] === 10 && r[1] === 2 && r[2] === 2 && r[3] === 90 && r[4] === 11 && r[5] === 'mrl' && r[6] === 32 && r[7] === 6 && r[8] === 'MRL Ø 25@200,14', r.join(' / '));
 r = ex('maison', 'return buildSVG(d.components, d.wires, SYMBOLS, { title: "T2" });');
 check('Export SVG du plan : murs épais, sols, cotations, surfaces',
   r.startsWith('<?xml') && r.includes('stroke-width="9"') && r.includes('fill-opacity="0.14"') && r.includes('5,20 m'));
