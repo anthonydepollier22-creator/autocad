@@ -1,0 +1,16 @@
+# ÉlectriCAD
+
+## Coordination
+
+Deux discussions Claude travaillent autour d'ÉlectriCAD. Règles à respecter :
+
+- **ÉlectriCAD (code et appli publiée)** : seule la discussion qui travaille dans ce dépôt
+  modifie le code et publie l'artefact, toujours depuis la dernière version de `main`.
+- **L'autre discussion (organisation de chantier)** ne publie jamais l'artefact. Ses demandes
+  arrivent par Hazz, en messages à coller.
+- **Format du fichier projet de cheminement**, à garder compatible : conduit avec
+  `run: 'mrl'`, `size` et `mrl = { lens, angles, cable }` ; symboles `mrl_end`, `pull_box`,
+  `roxtec` et `note_text`. Tout changement de ce format se signale d'abord à l'autre
+  discussion, par Hazz.
+- **Le dépôt est public** : rien du chantier réel (tracé, longueurs, plans, noms de locaux),
+  uniquement des exemples fictifs, y compris dans les tests, le README et les messages de commit.
