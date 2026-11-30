@@ -619,7 +619,7 @@ function _mount(v, c, maxD) {
   }
   if (!best) {
     const n = rotY([0, 0, 1], c.rot || 0);
-    return { x: c.x - n[0] * 10, z: c.y - n[2] * 10, ux: Math.cos(((c.rot || 0) * Math.PI) / 180), uz: Math.sin(((c.rot || 0) * Math.PI) / 180), nx: n[0], nz: n[2], ang: c.rot || 0, half: 5 };
+    return { found: false, x: c.x - n[0] * 10, z: c.y - n[2] * 10, ux: Math.cos(((c.rot || 0) * Math.PI) / 180), uz: Math.sin(((c.rot || 0) * Math.PI) / 180), nx: n[0], nz: n[2], ang: c.rot || 0, half: 5 };
   }
   const w = best.w, len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
   const ux = (w.b.x - w.a.x) / len, uz = (w.b.y - w.a.y) / len;
@@ -629,7 +629,7 @@ function _mount(v, c, maxD) {
   const along = (c.x - best.px) * ux + (c.y - best.py) * uz;
   return {
     x: best.px + ux * along + nx * (w.t / 2), z: best.py + uz * along + nz * (w.t / 2),
-    ux, uz, nx, nz, ang: (Math.atan2(uz, ux) * 180) / Math.PI, half: w.t / 2,
+    ux, uz, nx, nz, ang: (Math.atan2(uz, ux) * 180) / Math.PI, half: w.t / 2, found: true,
   };
 }
 // Boîte posée sur un mur : décalage « along » le long du mur, « out » depuis le
@@ -1116,16 +1116,16 @@ const BUILDERS3D = {
   // cloche LED suspendue, BAES au-dessus des sorties
   socket_p17: (v, c) => {
     const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 8 : 112;
-    _mb(v, m, 0, 0, y, 13, 16, 6, '#c8372d');
+    _mb(v, m, 0, 0, y, 16, 13, 6, '#c8372d');
     _mb(v, m, 0, 6, y + 4, 9, 9, 4, '#a82b22'); // capot à ressort
   },
   machine_tri: (v, c) => {
-    const r = c.rot || 0, a = (r * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
-    const P = (lx, lz) => [c.x + lx * ca - lz * sa, c.y + lx * sa + lz * ca];
-    v.box(c.x, 0, c.y, 76, 85, 54, '#5d7d98', r);                         // bâti
-    let [x, z] = P(-8, 0); v.box(x, 85, z, 44, 34, 34, '#4a6379', r);   // tête
-    [x, z] = P(30, -20); v.box(x, 85, z, 10, 8, 10, '#e2c23a', r);      // boîtier de l'arrêt d'urgence
-    v.cyl(x, 93, z, 3.5, 3, '#d0312d');                                  // coup de poing
+    // dos contre le mur le plus proche (implantation 3D) ; sinon centrée sur son point du plan
+    const m0 = _mount(v, c, 45), m = m0.found ? m0 : Object.assign({}, m0, { x: c.x - m0.nx * 27, z: c.y - m0.nz * 27 });
+    _mb(v, m, 0, 0, 0, 85, 76, 54, '#5d7d98');      // bâti
+    _mb(v, m, -8, 10, 85, 34, 44, 34, '#4a6379');   // tête
+    _mb(v, m, 28, 40, 85, 8, 10, 10, '#e2c23a');    // boîtier de l'arrêt d'urgence
+    v.cyl(m.x + m.ux * 28 + m.nx * 45, 93, m.z + m.uz * 28 + m.nz * 45, 3.5, 3, '#d0312d'); // coup de poing
   },
   high_bay: (v, c) => {
     const H = _wallH(v), full = !(v.scene && v.scene.cut), top = full ? H : HOUSE3D.H;
@@ -1138,8 +1138,8 @@ const BUILDERS3D = {
   },
   baes: (v, c) => {
     const m = _mount(v, c, 45), y = +c.h > 0 ? c.h - 6 : 214;
-    _mb(v, m, 0, 0, y, 30, 12, 5, '#f3f4f2');
-    _mb(v, m, 0, 5, y + 3, 14, 6, 0.6, '#2f9e44'); // pictogramme d'évacuation
+    _mb(v, m, 0, 0, y, 12, 30, 5, '#f3f4f2');
+    _mb(v, m, 0, 5, y + 3, 6, 14, 0.6, '#2f9e44'); // pictogramme d'évacuation
   },
   // extérieur : prise étanche à clapet, applique à détecteur
   socket_ext: (v, c) => {

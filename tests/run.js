@@ -358,9 +358,11 @@ check('Chaque composant a un volume 3D', r.length === 0, r.join(', ') || undefin
 r = run(`(function(){
   var w = { kind: 'conduit', run: 'mrl', size: 25, mrl: { cable: '7,5' }, points: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 700, y: 300 }] };
   var s = mrlSummary(w, [{ type: 'pull_box', label: 'PT1', x: 400, y: 150 }]), old = { kind: 'conduit', mrl: { d: 32 }, points: w.points };
-  return [s.total, s.bends.length, s.sections.length, s.sections[0].deg, Math.round(s.fill * 100), runKey(old), runSize(old), mrlLabels(w, 12).length, mrlLabels(w, 12).filter(function(l){ return l.kind === 'run'; }).map(function(l){ return l.text + '@' + l.x + ',' + Math.round(l.y); }).join()];
+  var dxf = buildDXF([], [w], SYMBOLS, {}), w2 = JSON.parse(JSON.stringify(w)); w2.mrl.lens = [12, 3, 5];
+  var mt = materialList([], [w2], null).lines.filter(function(l){ return /Tube MRL/.test(l.name); }).map(function(l){ return l.qty; }).join();
+  return [s.total, s.bends.length, s.sections.length, s.sections[0].deg, Math.round(s.fill * 100), runKey(old), runSize(old), mrlLabels(w, 12).length, mrlLabels(w, 12).filter(function(l){ return l.kind === 'run'; }).map(function(l){ return l.text + '@' + l.x + ',' + Math.round(l.y); }).join(), dxf.indexOf('COTES-MRL') > 0 && /\\n4,00 m\\r?\\n/.test(dxf) && /\\nMRL \\S+ 25\\r?\\n/.test(dxf), mt];
 })()`);
-check('Tube MRL coté : tronçons, coudes, sections de tirage, remplissage ; repère MRL Ø 25 à l’opposé de la cote ; ancien format w.mrl reconnu', r[0] === 10 && r[1] === 2 && r[2] === 2 && r[3] === 90 && r[4] === 11 && r[5] === 'mrl' && r[6] === 32 && r[7] === 6 && r[8] === 'MRL Ø 25@200,14', r.join(' / '));
+check('Tube MRL coté : tronçons, coudes, sections de tirage, remplissage ; repère MRL Ø 25 à l’opposé de la cote ; cotes au DXF ; métré sur les longueurs réelles ; ancien format w.mrl reconnu', r[0] === 10 && r[1] === 2 && r[2] === 2 && r[3] === 90 && r[4] === 11 && r[5] === 'mrl' && r[6] === 32 && r[7] === 6 && r[8] === 'MRL Ø 25@200,14' && r[9] && r[10] === '22', r.join(' / '));
 r = ex('maison', 'return buildSVG(d.components, d.wires, SYMBOLS, { title: "T2" });');
 check('Export SVG du plan : murs épais, sols, cotations, surfaces',
   r.startsWith('<?xml') && r.includes('stroke-width="9"') && r.includes('fill-opacity="0.14"') && r.includes('5,20 m'));
@@ -1503,11 +1505,23 @@ r = run(`(function(){
   var warn = function(){ return checkNFC15100(h.components, h.wires).global.some(function(m){ return /BAES/.test(m.msg); }); }, w0 = warn();
   var daaf = checkNFC15100(h.components.filter(function(c){ return c.type !== 'smoke_detector'; }), h.wires).global.some(function(m){ return m.level === 'err' && /DAAF/.test(m.msg); });
   h.components.push({ id: 'bs1', type: 'baes', x: x0 + 20, y: y0 + 20, rot: 0, label: 'BS1', value: '' });
+  var big = function(v){ var x = JSON.parse(JSON.stringify(h)); x.components.forEach(function(k){ if (k.id === 'ma1') k.value = v; }); var m = designInstallation(x.components, x.wires).circuits.find(function(k){ return k.appliance === 'machine_tri'; }); return m.curve + m.In + ' ' + m.S; };
+  var sizes = [big('11 kW'), big('15 kW'), big('30 kW')].join(' / ');
   var lc = d.byDevice.li1, lk = lc && d.circuits.find(function(k){ return k.id === lc.circuit; }), lit = !!lk && lk.kind === 'light';
   return { tri: d.supply.phases, ma: c('machine_tri'), pi: c('socket_p17'), lit: lit, errs: checkBoard(d).filter(function(m){ return m.level === 'err'; }).length,
+    shop: (function(){
+      var C = [{ id: 'tb', type: 'panel_house', x: 970, y: 500, rot: 90, label: 'TB', value: '' }, { id: 'g', type: 'gtl', x: 970, y: 380, rot: 90, label: 'GTL', value: '' },
+        { id: 'rm', type: 'room', x: 500, y: 500, rot: 0, label: '', value: 'Atelier' }, { id: 'm', type: 'machine_tri', x: 300, y: 100, rot: 0, label: 'MA1', value: '4 kW' }];
+      var W = [{ id: 'w', kind: 'wall', points: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 800 }, { x: 0, y: 800 }, { x: 0, y: 0 }] }];
+      var g1 = checkNFC15100(C, W).global, g2 = checkNFC15100(C.concat([{ id: 'b', type: 'baes', x: 500, y: 790, rot: 180, label: 'BS1', value: '' }]), W).global;
+      var has = function(g, re, lv){ return g.some(function(m){ return re.test(m.msg) && (!lv || m.level === lv); }); };
+      return [has(g1, /BAES/, 'warn'), has(g2, /BAES/, 'warn'), has(g1, /DAAF/, 'err')].join();
+    })(),
+    sizes: sizes, house: !checkNFC15100(h.components, h.wires).global.some(function(m){ return /BAES/.test(m.msg); }),
+    baes: (function(){ var x = designInstallation(h.components, h.wires), b = x.byDevice.bs1, k = b && x.circuits.find(function(q){ return q.id === b.circuit; }); return !!k && k.kind === 'light'; })(),
     daaf: daaf, mat: /Arrêt d’urgence[^=]*=1/.test(mat) && /cadenassable[^=]*=1/.test(mat) && /P17[^=]*=1/.test(mat) && /cloche[^=]*=1/.test(mat), w0: w0, w1: warn() };
 })()`);
-check('Atelier : machine-outil 3P D16, prise P17 3P C32 en 6 mm², cloche LED sur l’éclairage, arrêt d’urgence et sectionneur au métré, BAES exigé ; DAAF toujours exigé dans un logement', r.tri === 3 && r.ma === '3P D16 2.5' && r.pi === '3P C32 6' && r.lit && !r.errs && r.mat && r.w0 && !r.w1 && r.daaf, JSON.stringify(r));
+check('Atelier : machine-outil 3P D16, prise P17 3P C32 en 6 mm², cloche LED sur l’éclairage, arrêt d’urgence et sectionneur au métré, calibre d’après la puissance ; BAES sur l’éclairage, exigé dans un local de travail (pas dans un logement, où le DAAF reste exigé)', r.tri === 3 && r.ma === '3P D16 2.5' && r.pi === '3P C32 6' && r.lit && !r.errs && r.mat && !r.w0 && r.house && r.baes && r.sizes === 'D25 4 / D32 6 / D63 16' && r.shop === 'true,false,false' && r.daaf, JSON.stringify(r));
 
 // Schémas développés : contacteur heures creuses (compteur C1-C2, sélecteur, bobine, deux pôles) et horloge
 r = run(`(function(){

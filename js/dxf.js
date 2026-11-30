@@ -10,7 +10,7 @@
  */
 
 const DXF_LAYERS = [
-  ['MURS', 7], ['MURS-HACHURES', 8], ['VOLUMES', 5], ['MENUISERIES', 30], ['MOBILIER', 8], ['ELECTRICITE', 1], ['GOULOTTES', 9], ['TUBES-IRL', 9], ['TUBES-MRL', 8], ['CHEMINS-CABLES', 30],
+  ['MURS', 7], ['MURS-HACHURES', 8], ['VOLUMES', 5], ['MENUISERIES', 30], ['MOBILIER', 8], ['ELECTRICITE', 1], ['GOULOTTES', 9], ['TUBES-IRL', 9], ['TUBES-MRL', 8], ['CHEMINS-CABLES', 30], ['COTES-MRL', 30],
   ['FILS', 5], ['PIECES', 3], ['REPERES', 2], ['COTES', 4], ['CARTOUCHE', 7], ['ESCALIER', 6], ['CIRCUITS', 1],
 ];
 
@@ -147,6 +147,17 @@ function buildDXF(components, wires, symbols, meta) {
       ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.angle);
       ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(d.text, 0, 0);
+      ctx.restore();
+    }
+  }
+  // Tube MRL coté : longueur des tronçons, repère du tube et angles des coudes
+  const mrlW = wires.filter((w) => w.kind === 'conduit' && w.mrl && !w.riser);
+  if (mrlW.length && typeof mrlLabels === 'function') {
+    ctx.layer = 'COTES-MRL';
+    for (const w of mrlW) for (const l of mrlLabels(w, 14, components)) {
+      ctx.save(); ctx.translate(l.x, l.y); if (l.angle) ctx.rotate(l.angle);
+      ctx.font = `${l.kind === 'bend' ? 'bold ' : ''}14px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(l.text, 0, 0);
       ctx.restore();
     }
   }

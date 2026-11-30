@@ -66,11 +66,12 @@ const LOADS = {
   water_heater: { cls: 'dedicated', P: 3000, circuit: 'Chauffe-eau', In: 20, S: 2.5, name: 'Chauffe-eau' },
   ev_charger: { cls: 'dedicated', P: 7400, circuit: 'Borne de recharge', In: 40, S: 10, typeF: true, name: 'Borne IRVE' },
   // moteur triphasé (démarrage : courbe D) ; coupure d'entretien cadenassable près de la machinerie
-  freight_lift: { cls: 'dedicated', P: 5500, circuit: 'Monte-charge', In: 16, S: 2.5, curve: 'D', tri: true, name: 'Monte-charge' },
+  freight_lift: { cls: 'dedicated', P: 5500, circuit: 'Monte-charge', In: 16, S: 2.5, curve: 'D', tri: true, motor: true, name: 'Monte-charge' },
   // atelier : prise P17 32 A (5G6, 30 mA) et machine-outil (moteur : courbe D) en triphasé
   socket_p17: { cls: 'dedicated', P: 6000, circuit: 'Prise P17 32 A', In: 32, S: 6, tri: true, name: 'Prise industrielle P17' },
-  machine_tri: { cls: 'dedicated', P: 4000, circuit: 'Machine', In: 16, S: 2.5, curve: 'D', tri: true, name: 'Machine-outil' },
+  machine_tri: { cls: 'dedicated', P: 4000, circuit: 'Machine', In: 16, S: 2.5, curve: 'D', tri: true, motor: true, name: 'Machine-outil' },
   high_bay: { cls: 'light', P: 150, name: 'Luminaire industriel' },
+  baes: { cls: 'light', P: 2, name: 'BAES' }, // raccordé au circuit d'éclairage du local, en amont des commandes
   vmc: { cls: 'dedicated', P: 35, circuit: 'VMC', In: 2, S: 1.5, always: true, name: 'VMC' },
   radiator: { cls: 'heating', P: 1000, name: 'Radiateur' },
   shutter: { cls: 'shutter', P: 150, name: 'Volet roulant' }, // moteur tubulaire, commandé par son inverseur
@@ -78,6 +79,13 @@ const LOADS = {
 };
 const SWITCHES_PLAN = new Set(['switch_sa', 'switch_vv_wall']);
 
+// Moteur triphasé 400 V : I ≈ P / (√3 × 400 V × 0,8) (rendement × cos φ) ; disjoncteur courbe D
+// d'au moins 1,15 × I (16 A au minimum) et section correspondante
+function motorSize(P) {
+  const I = P / (Math.sqrt(3) * 400 * 0.8);
+  const In = [16, 20, 25, 32, 40, 50, 63].find((x) => x >= 1.15 * I) || 63;
+  return { In, S: { 16: 2.5, 20: 2.5, 25: 4, 32: 6, 40: 10, 50: 16, 63: 16 }[In] };
+}
 // « 1500 W », « 2 kW », « 2,5kW » → watts
 function parsePower(v) {
   const m = /(\d+(?:[.,]\d+)?)\s*(k?)w/i.exec(v || '');
@@ -468,8 +476,8 @@ function designInstallation(components, wires, board) {
       // Circuits spécialisés : un par appareil
       for (const c of byRoom(D.filter((c) => LOADS[c.type] && LOADS[c.type].cls === 'dedicated'))) {
         const s = LOADS[c.type];
-        const same = circuits.filter((x) => x.appliance === c.type).length;
-        add({ kind: 'dedicated', appliance: c.type, name: s.circuit + (same ? ' ' + (same + 1) : ''), In: s.In, S: s.S, devices: [c], rooms: roomName(roomOf(c)), points: 1, typeA: !!s.typeA, typeF: !!s.typeF, contactor: c.type === 'water_heater' ? 'hc' : null, ...(s.curve ? { curve: s.curve } : {}), ...(s.tri && design.supply.phases === 3 ? { phase: '3P' } : {}) });
+        const same = circuits.filter((x) => x.appliance === c.type).length, Pm = s.motor && parsePower(c.value), ms = Pm ? motorSize(Pm) : s;
+        add({ kind: 'dedicated', appliance: c.type, name: s.circuit + (same ? ' ' + (same + 1) : ''), In: ms.In, S: ms.S, devices: [c], rooms: roomName(roomOf(c)), points: 1, typeA: !!s.typeA, typeF: !!s.typeF, contactor: c.type === 'water_heater' ? 'hc' : null, ...(s.curve ? { curve: s.curve } : {}), ...(s.tri && design.supply.phases === 3 ? { phase: '3P' } : {}) });
       }
       // Production photovoltaïque : l'onduleur posé sur le plan a son circuit dédié, protégé par un
       // disjoncteur différentiel 30 mA type A en tête (sous l'AGCP) ; calibre d'après sa puissance

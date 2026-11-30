@@ -148,24 +148,28 @@ function materialList(components, wires, design) {
     add('Câbles et conduits', 'Grillage avertisseur rouge', Math.ceil(bur * 1.1), 'm', P.mesh);
   }
   // Cheminements : goulottes, tubes IRL / MRL, chemins de câbles — longueur par type et taille
-  const runLen = (w) => { let s = 0; for (let i = 1; i < w.points.length; i++) s += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y); return s / PLAN_UNITS_PER_M; };
+  // tube MRL coté : longueurs réelles des tronçons (mrl.lens) quand le dessin n'est pas à l'échelle
+  const runLen = (w) => {
+    if (w.mrl && typeof mrlSegLen === 'function') { let s = 0; for (let i = 0; i < w.points.length - 1; i++) s += mrlSegLen(w, i); return s; }
+    let s = 0; for (let i = 1; i < w.points.length; i++) s += Math.hypot(w.points[i].x - w.points[i - 1].x, w.points[i].y - w.points[i - 1].y); return s / PLAN_UNITS_PER_M;
+  };
   const runs = wires.filter((w) => w.kind === 'conduit');
   const conduitLen = runs.filter((w) => w.riser || runKey(w) === 'goulotte').reduce((s, w) => s + (w.riser ? (w.len || 300) / PLAN_UNITS_PER_M : runLen(w)), 0); // montée d'étage : hauteur réelle
   add('Câbles et conduits', 'Goulotte / plinthe technique', Math.ceil(conduitLen), 'm', P.conduit);
   const byRun = {};
   for (const w of runs.filter((x) => !x.riser && runKey(x) !== 'goulotte')) {
     const k = runKey(w) + '|' + runSize(w), o = byRun[k] || (byRun[k] = { run: runKey(w), size: runSize(w), L: 0, bends: 0 });
-    o.L += runLen(w); o.bends += Math.max(0, w.points.length - 2);
+    o.L += runLen(w); o.bends += w.mrl && typeof mrlBends === 'function' ? mrlBends(w).length : Math.max(0, w.points.length - 2);
   }
   for (const k of Object.keys(byRun).sort()) {
-    const o = byRun[k], L = Math.ceil(o.L * 1.05);
+    const o = byRun[k], m = `${String(Math.round(o.L * 10) / 10).replace('.', ',')} m mesurés`;
     if (o.run === 'cdc') {
-      add('Câbles et conduits', `Chemin de câbles dalle perforée ${o.size} mm (longueurs de 3 m)`, L, 'm', P.cdc[o.size] || 20, `${String(Math.round(o.L * 10) / 10).replace(".", ",")} m mesurés + 5 %`);
+      add('Câbles et conduits', `Chemin de câbles dalle perforée ${o.size} mm (longueurs de 3 m)`, Math.ceil(o.L * 1.05), 'm', P.cdc[o.size] || 20, m + ' + 5 %');
       add('Câbles et conduits', `Consoles ou suspentes ${o.size} mm (une tous les 1,5 m)`, Math.ceil(o.L / 1.5) + 1, 'u', P.cdcSupport, 'estimation');
       add('Câbles et conduits', `Éclisses et angles ${o.size} mm`, Math.ceil(o.L / 3) + o.bends, 'u', P.cdcSplice);
     } else {
       const mrl = o.run === 'mrl', T = mrl ? 'Tube MRL acier rigide' : 'Tube IRL PVC rigide';
-      add('Câbles et conduits', `${T} Ø ${o.size} (longueurs de 3 m)`, L, 'm', (mrl ? P.mrl : P.irl)[o.size] || 5, `${String(Math.round(o.L * 10) / 10).replace(".", ",")} m mesurés + 5 %`);
+      add('Câbles et conduits', `${T} Ø ${o.size} (longueurs de 3 m)`, Math.ceil(o.L * 1.1), 'm', (mrl ? P.mrl : P.irl)[o.size] || 5, m + ' + 10 % de chutes (coupes aux coudes)');
       add('Câbles et conduits', `Coudes et manchons ${mrl ? 'MRL' : 'IRL'} Ø ${o.size}`, o.bends + Math.ceil(o.L / 3), 'u', mrl ? P.mrlFit : P.irlFit);
       add('Câbles et conduits', `Colliers ou brides Ø ${o.size} (un tous les 0,8 m)`, Math.ceil(o.L / 0.8) + 1, 'u', P.clip, 'estimation');
     }
