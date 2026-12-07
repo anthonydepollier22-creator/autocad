@@ -466,9 +466,9 @@ function initBoardUI(app) {
       // face avant réduite pour tenir sur la page (tableau principal et divisionnaires) ; étiquettes à l'échelle 1
       `<section class="a4p">${front.replace(/width="[^"]*mm" height="[^"]*mm"/, `style="width:${Math.min(194, fw, (279 * fw) / fh).toFixed(1)}mm;height:auto"`)}</section>` +
       labels.map((l) => `<section class="a4l">${l.replace(/height="[^"]*mm"/, '')}</section>`).join('') +
-      '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>';
+      '</body></html>';
     if (native) { F.printHTML(html, base() + ' - dossier technique', true); return; }
-    win.document.open(); win.document.write(html); win.document.close();
+    F.writePrintWindow(win, html);
   }
 
   $('board-close').addEventListener('click', close);

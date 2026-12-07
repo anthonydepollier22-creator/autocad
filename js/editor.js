@@ -196,7 +196,7 @@ class Editor {
     if (type === 'panel_sub' && typeof autoConduits === 'function' && this.wires.some((w) => w.kind === 'conduit')) {
       const doc = { components: this.components, wires: this.wires, counters: this.counters };
       autoConduits(doc); this.wires = doc.wires;
-      if (typeof showToast === 'function') showToast(`<b>${c.label}</b> posé : les appareils de sa pièce en partent (goulottes retracées), départ en tête du tableau principal — bouton <b>Tableau</b>.`, 5000);
+      if (typeof showToast === 'function') showToast(`<b>${String(c.label).replace(/[<>&"]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[ch]))}</b> posé : les appareils de sa pièce en partent (goulottes retracées), départ en tête du tableau principal — bouton <b>Tableau</b>.`, 5000);
     }
     this.pushHistory();
     this.render();
@@ -1224,15 +1224,15 @@ class Editor {
   }
   print(svgIn) {
     const svg = svgIn || this.exportSVG();
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${this.meta.title || 'Schéma'}</title>` +
+    const title = String(this.meta.title || 'Schéma').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>` +
       `<style>body{margin:0;display:flex;justify-content:center;padding:20px}svg{max-width:100%;height:auto}</style></head>` +
-      `<body onload="window.print()">${svg}</body></html>`;
+      `<body>${svg}</body></html>`;
     const F = typeof window !== 'undefined' && window.ElectriCADFiles; // application Android : impression native
     if (F && F.printHTML(html, this.meta.title || 'Schéma', true)) return;
     const win = window.open('', '_blank');
     if (!win) return;
-    win.document.write(html);
-    win.document.close();
+    F.writePrintWindow(win, html);
   }
 
   // --- Sauvegarde automatique (localStorage) -----------------------------

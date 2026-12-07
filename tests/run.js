@@ -1810,5 +1810,19 @@ group('Éditeur 2D : tracés et calque');
   check('Calque : 800 px = 10 m → échelle, premier point fixe, gardé puis retiré', near(r.calib[1], (10 * U) / 800, 1e-9) && near(r.calib[2], 100 - 100 * r.calib[1], 1e-9) && near(r.calib[3], 630 - 630 * r.calib[1], 1e-9) && r.saved && r.cleared, r.calib.map((v) => +v.toFixed(3)).join(' / '));
 }
 
+// ---------------------------------------------------------------------------
+group('Sécurité : un fichier ouvert ne peut rien exécuter ni envoyer');
+for (const page of ['app.html', 'index.html']) {
+  const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+  const csp = (/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html) || [])[1] || '';
+  check(`${page} : politique de sécurité, scripts du site seulement`, /script-src 'self';/.test(csp) && !/unsafe-(inline|eval)'[^;]*;?/.test(csp.split(';').find((d) => /script-src/.test(d)) || ''), csp.slice(0, 40));
+  check(`${page} : aucune connexion vers un autre site (hors API des versions)`, /connect-src 'self'( https:\/\/api\.github\.com)?;/.test(csp) && /img-src 'self' data: blob:;/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'none'/.test(csp));
+  check(`${page} : aucun script en ligne ni attribut on…=`, !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/\son[a-z]+\s*=\s*["']/i.test(html.replace(/<!--[\s\S]*?-->/g, '')));
+}
+{
+  const src = ['editor.js', 'board-ui.js', 'house-ui.js'].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+  check('Documents à imprimer : aucun script ajouté (impression lancée par l’application)', !/<script>window/.test(src) && !/onload="window\.print/.test(src));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué${failed > 1 ? 's' : ''}`);
 process.exit(failed ? 1 : 0);

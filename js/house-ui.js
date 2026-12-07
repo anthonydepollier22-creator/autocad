@@ -156,7 +156,7 @@ function initHouseUI(app) {
       h += '<div class="board-row"><span class="dm dm-head" title="En tête, sous l’AGCP : départs de tableaux divisionnaires et disjoncteurs différentiels"><b>Tête</b><em>sous AGCP</em></span><div class="board-mods">';
       for (const c of feeds) {
         const tag = c.kind === 'sub' ? '→ ' + (c.panelRef || 'TD') : `DDR ${c.ddr} · ${c.name}`;
-        h += `<button class="dm" data-ct="${c.id}" title="${esc(c.id + ' ' + c.name)}${c.kind === 'sub' ? ' → ' + c.panelRef : ' — disjoncteur différentiel 30 mA type ' + c.ddr}&#10;${c.In} A · ${String(c.S).replace('.', ',')} mm² · ${c.length.toFixed(1).replace('.', ',')} m"><span class="dm-lever"></span><b>${c.id}</b><em>${c.In} A</em><i class="dm-load"><u data-load="${c.id}"></u></i><small>${esc(tag)}</small></button>`;
+        h += `<button class="dm" data-ct="${esc(c.id)}" title="${esc(c.id + ' ' + c.name)}${c.kind === 'sub' ? ' → ' + c.panelRef : ' — disjoncteur différentiel 30 mA type ' + c.ddr}&#10;${c.In} A · ${String(c.S).replace('.', ',')} mm² · ${c.length.toFixed(1).replace('.', ',')} m"><span class="dm-lever"></span><b>${esc(c.id)}</b><em>${c.In} A</em><i class="dm-load"><u data-load="${esc(c.id)}"></u></i><small>${esc(tag)}</small></button>`;
       }
       h += '</div></div>';
     }
@@ -164,10 +164,10 @@ function initHouseUI(app) {
       const cs = d.circuits.filter((c) => c.rcd === r.id);
       if (!cs.length) continue;
       const tdRef = r.panel && (d.panels || []).find((p) => p.id === r.panel);
-      h += `<div class="board-row"><button class="dm dm-rcd" data-rcd="${r.id}" title="Interrupteur différentiel ${r.In} A 30 mA type ${r.type}${tdRef ? ' — tableau divisionnaire ' + tdRef.ref : ''}"><span class="dm-lever"></span><b>${r.id}${tdRef ? ' · ' + tdRef.ref : ''}</b><em>${r.In} A · ${r.type}</em></button><div class="board-mods">`;
+      h += `<div class="board-row"><button class="dm dm-rcd" data-rcd="${esc(r.id)}" title="Interrupteur différentiel ${r.In} A 30 mA type ${r.type}${tdRef ? ' — tableau divisionnaire ' + tdRef.ref : ''}"><span class="dm-lever"></span><b>${esc(r.id)}${tdRef ? ' · ' + tdRef.ref : ''}</b><em>${r.In} A · ${r.type}</em></button><div class="board-mods">`;
       for (const c of cs) {
-        h += `<button class="dm" data-ct="${c.id}" title="${esc(c.id + ' ' + c.name + ' — ' + c.rooms)}&#10;${c.In} A · ${String(c.S).replace('.', ',')} mm² · ${c.length.toFixed(1).replace('.', ',')} m · ΔU ${c.dUpct.toFixed(1).replace('.', ',')} %">` +
-          `<span class="dm-lever"></span><b>${c.id}</b><em>${c.In} A</em><i class="dm-load"><u data-load="${c.id}"></u></i><small>${esc(c.name)}</small></button>`;
+        h += `<button class="dm" data-ct="${esc(c.id)}" title="${esc(c.id + ' ' + c.name + ' — ' + c.rooms)}&#10;${c.In} A · ${String(c.S).replace('.', ',')} mm² · ${c.length.toFixed(1).replace('.', ',')} m · ΔU ${c.dUpct.toFixed(1).replace('.', ',')} %">` +
+          `<span class="dm-lever"></span><b>${esc(c.id)}</b><em>${c.In} A</em><i class="dm-load"><u data-load="${esc(c.id)}"></u></i><small>${esc(c.name)}</small></button>`;
       }
       h += '</div></div>';
     }
@@ -175,9 +175,9 @@ function initHouseUI(app) {
     // Circuits
     h += '<details class="inst-sec" open><summary>Circuits <span>' + d.circuits.length + '</span></summary><table class="ct-table"><thead><tr><th>Circuit</th><th>Protection</th><th>ΔU max</th><th>I</th></tr></thead><tbody>';
     for (const c of d.circuits) {
-      h += `<tr data-row="${c.id}" title="${esc(c.rooms)}"><td><b>${c.id}</b> ${esc(c.name)}<small>${kinds[c.kind]} · ${c.points} pt${c.points > 1 ? 's' : ''} · ${c.length.toFixed(1).replace('.', ',')} m</small></td>` +
+      h += `<tr data-row="${esc(c.id)}" title="${esc(c.rooms)}"><td><b>${esc(c.id)}</b> ${esc(c.name)}<small>${kinds[c.kind]} · ${c.points} pt${c.points > 1 ? 's' : ''} · ${c.length.toFixed(1).replace('.', ',')} m</small></td>` +
         `<td class="num">${c.In} A<small>${String(c.S).replace('.', ',')} mm²</small></td>` +
-        `<td class="num ${c.ok ? '' : 'bad'}">${c.dUpct.toFixed(1).replace('.', ',')} %<small>max ${c.limit} %</small></td><td class="num" data-i="${c.id}">—</td></tr>`;
+        `<td class="num ${c.ok ? '' : 'bad'}">${c.dUpct.toFixed(1).replace('.', ',')} %<small>max ${c.limit} %</small></td><td class="num" data-i="${esc(c.id)}">—</td></tr>`;
     }
     h += '</tbody></table></details>';
     // Pièces et appareils
@@ -207,15 +207,15 @@ function initHouseUI(app) {
       h += '</div>';
       for (const c of apps) {
         const s = LOADS[c.type];
-        h += `<div class="ap"><span class="ap-name">${esc(s.name)}${c.label ? ' <small>' + esc(c.label) + '</small>' : ''}</span><em class="num" data-dev="${c.id}">${fmtW(loadPower(c))}</em>` +
-          (s.always ? '<span class="ap-always" title="Toujours alimenté">24 h/24</span>' : `<button class="tgl" data-on="${c.id}" aria-pressed="${c.on ? 'true' : 'false'}" title="Marche / arrêt"></button>`) +
-          (s.cls !== 'plug' ? `<button class="flt" data-fault="${c.id}:leak" title="Défaut d’isolement (fuite à la terre)">💧</button><button class="flt" data-fault="${c.id}:short" title="Court-circuit">⚡</button>` : '') + '</div>';
+        h += `<div class="ap"><span class="ap-name">${esc(s.name)}${c.label ? ' <small>' + esc(c.label) + '</small>' : ''}</span><em class="num" data-dev="${esc(c.id)}">${fmtW(loadPower(c))}</em>` +
+          (s.always ? '<span class="ap-always" title="Toujours alimenté">24 h/24</span>' : `<button class="tgl" data-on="${esc(c.id)}" aria-pressed="${c.on ? 'true' : 'false'}" title="Marche / arrêt"></button>`) +
+          (s.cls !== 'plug' ? `<button class="flt" data-fault="${esc(c.id)}:leak" title="Défaut d’isolement (fuite à la terre)">💧</button><button class="flt" data-fault="${esc(c.id)}:short" title="Court-circuit">⚡</button>` : '') + '</div>';
       }
       if (sockets.length) {
         const s0 = sockets[0];
-        h += `<div class="ap"><span class="ap-name">Prises <small>${sockets.length}</small></span><em class="num" data-dev="${s0.id}">${s0.on && parsePower(s0.value) ? fmtW(parsePower(s0.value)) : 'libre'}</em>` +
-          `<button class="tgl" data-heater="${s0.id}" aria-pressed="${s0.on ? 'true' : 'false'}" title="Brancher un radiateur d’appoint de 2 kW sur ${esc(s0.label)}"></button>` +
-          `<button class="flt" data-fault="${s0.id}:short" title="Court-circuit sur ${esc(s0.label)}">⚡</button></div>`;
+        h += `<div class="ap"><span class="ap-name">Prises <small>${sockets.length}</small></span><em class="num" data-dev="${esc(s0.id)}">${s0.on && parsePower(s0.value) ? fmtW(parsePower(s0.value)) : 'libre'}</em>` +
+          `<button class="tgl" data-heater="${esc(s0.id)}" aria-pressed="${s0.on ? 'true' : 'false'}" title="Brancher un radiateur d’appoint de 2 kW sur ${esc(s0.label)}"></button>` +
+          `<button class="flt" data-fault="${esc(s0.id)}:short" title="Court-circuit sur ${esc(s0.label)}">⚡</button></div>`;
       }
       h += '</div>';
     });
@@ -240,16 +240,16 @@ function initHouseUI(app) {
     if (ag) setDm(ag, sim.agcp.tripped ? 'tripped' : sim.agcp.closed ? 'on' : 'off');
     panel.querySelectorAll('[data-rcd]').forEach((el) => { const r = sim.rcds[el.dataset.rcd]; setDm(el, r.tripped ? 'tripped' : r.closed ? 'on' : 'off'); });
     for (const c of snap.circuits) {
-      const el = panel.querySelector(`[data-ct="${c.id}"]`);
+      const el = panel.querySelector(`[data-ct="${esc(c.id)}"]`);
       if (!el) continue;
       const b = sim.breakers[c.id], ct = d.circuits.find((x) => x.id === c.id);
       setDm(el, b.tripped ? 'tripped' : b.closed ? 'on' : 'off');
       el.classList.toggle('dead', !c.live && b.closed);
-      const u = panel.querySelector(`[data-load="${c.id}"]`);
+      const u = panel.querySelector(`[data-load="${esc(c.id)}"]`);
       const ratio = c.I / ct.In;
       u.style.width = Math.min(100, ratio * 100) + '%';
       u.className = ratio > 1.13 ? 'over' : b.heat > 0.8 ? 'high' : '';
-      const cell = panel.querySelector(`[data-i="${c.id}"]`);
+      const cell = panel.querySelector(`[data-i="${esc(c.id)}"]`);
       if (cell) cell.textContent = c.live ? fmtA(c.I) : b.tripped ? 'déclenché' : 'coupé';
     }
     panel.querySelectorAll('[data-dev]').forEach((el) => {
@@ -1904,11 +1904,9 @@ function initHouseUI(app) {
         materials: d && d.ok ? materialList(editor.components, editor.wires, d) : null,
         images: hasPlan() ? dossierImages(d) : [],
         day: dayData,
-      }).replace('</body>', '<script>window.onload = function () { setTimeout(function () { window.print(); }, 350); };<\/script></body>');
+      });
       if (native) { F.printHTML(html, (editor.meta.title || 'Installation') + ' - dossier du projet', false); return; }
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
+      F.writePrintWindow(win, html);
     }, 30);
   }
 

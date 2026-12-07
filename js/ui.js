@@ -435,7 +435,22 @@ document.addEventListener('DOMContentLoaded', () => {
   function directPrint() { return !!(nativeApp() || desktopApp() || hostSave); }
   // Document HTML à imprimer (dossiers) : impression native dans l'application Android, PDF
   // direct dans l'application de bureau ; renvoie false ailleurs (fenêtre d'impression du navigateur)
+  // Documents à imprimer (schéma, dossiers) : verrouillés par une politique de sécurité qui
+  // n'autorise ni script ni ressource extérieure — un texte piégé dans un projet ne peut rien
+  // exécuter ni rien envoyer, même dans la fenêtre d'impression, le PDF ou l'impression Android
+  const PRINT_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; font-src data:">';
+  function sealHTML(html) {
+    const s = String(html);
+    return /<head[^>]*>/i.test(s) ? s.replace(/<head[^>]*>/i, (m) => m + PRINT_CSP) : PRINT_CSP + s;
+  }
+  // Fenêtre d'impression du navigateur : le document y est écrit, l'impression part d'ici
+  function writePrintWindow(win, html) {
+    win.document.open(); win.document.write(sealHTML(html)); win.document.close();
+    const go = () => setTimeout(() => { try { win.focus(); win.print(); } catch (_) { /* fenêtre fermée */ } }, 350);
+    if (win.document.readyState === 'complete') go(); else win.addEventListener('load', go, { once: true });
+  }
   function printHTML(html, title, a3) {
+    html = sealHTML(html);
     const C = nativeApp();
     if (C) {
       C.nativePromise('ElectriCAD', 'printHtml', { html, title: title || 'ElectriCAD', a3: a3 !== false })
@@ -450,14 +465,14 @@ document.addEventListener('DOMContentLoaded', () => {
         .catch((e) => showToast('PDF impossible : ' + _escHtml((e && e.message) || String(e)), 5000));
       return true;
     }
-    if (hostSave) { // dans Claude : le document s'enregistre en page HTML qui s'imprime à l'ouverture
+    if (hostSave) { // dans Claude : le document s'enregistre en page HTML, à imprimer depuis le navigateur
       saveToHost(new Blob([html], { type: 'text/html' }), fileName((title || 'ElectriCAD') + '.html'))
         .then((ok) => ok && showToast('Document enregistré : ouvre la page HTML pour l’imprimer ou l’enregistrer en PDF.', 6000));
       return true;
     }
     return false;
   }
-  window.ElectriCADFiles = { download, dataURLBlob, printHTML, nativeApp, directPrint, zipStore };
+  window.ElectriCADFiles = { download, dataURLBlob, printHTML, writePrintWindow, sealHTML, nativeApp, directPrint, zipStore };
 
   // --- Panneau de propriétés / barre d'état -------------------------------
   const propBox = document.getElementById('props');
@@ -584,7 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const req = r.socketsReq;
       const pct = req ? Math.min(100, (r.sockets / req) * 100) : 100;
       html +=
-        `<div class="nr-card st-${r.status}" data-id="${r.id}" title="Cliquer pour centrer la pièce">` +
+        `<div class="nr-card st-${r.status}" data-id="${_escHtml(r.id)}" title="Cliquer pour centrer la pièce">` +
         `<div class="nr-top"><span class="nr-dot" style="background:${r.color}"></span><b>${_escHtml(r.name)}</b>` +
         `<span class="nr-area">${r.area ? fmtArea(r.area) : '—'}</span><span class="nr-st">${STATUS_ICON[r.status]}</span></div>`;
       if (req !== null) {
@@ -652,7 +667,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let html = bomExtra ? bomExtra.html() : '';
     if (html) html += '<h4 class="bom-sub">Nomenclature du plan</h4>';
     html += '<table><thead><tr><th>Réf.</th><th>Composant</th><th>Valeur</th><th>Qté</th></tr></thead><tbody>';
-    for (const r of rows) html += `<tr><td>${r.refs.join(', ')}</td><td>${r.name}</td><td>${r.value || '—'}</td><td>${r.qty}</td></tr>`;
+    for (const r of rows) html += `<tr><td>${_escHtml(r.refs.join(', '))}</td><td>${_escHtml(r.name)}</td><td>${r.value ? _escHtml(r.value) : '—'}</td><td>${r.qty}</td></tr>`;
     html += '</tbody></table>';
     // pas de reconstruction si rien n'a changé : un clic en cours n'est pas perdu
     if (html === lastBomHtml) return;
@@ -674,14 +689,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function runSim() {
     const r = editor.runSim();
     let html = '';
-    if (r.warnings.length) html += '<div class="warn">⚠️ ' + r.warnings.join('<br>⚠️ ') + '</div>';
+    if (r.warnings.length) html += '<div class="warn">⚠️ ' + r.warnings.map(_escHtml).join('<br>⚠️ ') + '</div>';
     if (r.ok) {
       simStatus.textContent = '✅ Simulation OK — tensions (vert) et courants (orange) affichés sur le schéma.';
       const comps = editor.components.filter((c) => r.compI[c.id] !== undefined)
         .sort((a, b) => (a.label || '').localeCompare(b.label || ''));
       if (comps.length) {
         html += '<table><thead><tr><th>Réf.</th><th>Courant</th></tr></thead><tbody>';
-        for (const c of comps) html += `<tr><td>${c.label || c.type}</td><td>${fmtAmp(r.compI[c.id])}</td></tr>`;
+        for (const c of comps) html += `<tr><td>${_escHtml(c.label || c.type)}</td><td>${fmtAmp(r.compI[c.id])}</td></tr>`;
         html += '</tbody></table>';
       }
     } else {
@@ -763,8 +778,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let html = '<ul class="erc">';
     for (const it of issues) {
       const ic = it.level === 'err' ? '❌' : it.level === 'warn' ? '⚠️' : '✅';
-      const cls = it.compId ? ' class="clickable" data-id="' + it.compId + '"' : '';
-      html += `<li${cls}>${ic} ${it.msg}</li>`;
+      const cls = it.compId ? ' class="clickable" data-id="' + _escHtml(it.compId) + '"' : '';
+      html += `<li${cls}>${ic} ${_escHtml(it.msg)}</li>`;
     }
     html += '</ul>';
     simResults.innerHTML = html;

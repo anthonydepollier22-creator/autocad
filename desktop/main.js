@@ -15,6 +15,10 @@ const SITE = 'https://anthonydepollier22-creator.github.io/autocad/';
 const REPO = 'https://github.com/anthonydepollier22-creator/autocad';
 const LATEST_API = 'https://api.github.com/repos/anthonydepollier22-creator/autocad/releases/latest';
 const WWW = path.join(__dirname, 'www');
+const { pathToFileURL } = require('url');
+const WWW_URL = pathToFileURL(WWW + path.sep).href;
+// Page de l'application (et non un fichier quelconque du disque ou un site)
+const isAppURL = (url) => typeof url === 'string' && url.startsWith(WWW_URL);
 let win = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -150,13 +154,17 @@ function createWindow() {
     setTimeout(() => checkForUpdate(false), 5000);
   });
   win.on('closed', () => { win = null; });
-  // Liens web → navigateur par défaut ; fenêtres locales (impression) autorisées
+  // Liens web → navigateur par défaut ; seule la fenêtre vierge d'impression s'ouvre ici.
+  // Tout le reste (fichiers du disque, data:, autres schémas) est refusé.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
-    return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#ffffff' } };
+    if (/^https:/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
+    if (url === '' || url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#ffffff' } };
+    return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (/^https?:/i.test(url)) { e.preventDefault(); shell.openExternal(url); }
+    if (isAppURL(url)) return;
+    e.preventDefault();
+    if (/^https:/i.test(url)) shell.openExternal(url);
   });
   win.loadFile(path.join(WWW, 'app.html'));
 }
@@ -164,16 +172,20 @@ function createWindow() {
 // Dossier (HTML autonome) → PDF : « Enregistrer sous », puis rendu dans une fenêtre cachée,
 // sans script (le document se contente de son CSS : pages A3 paysage, A4…)
 async function savePDF(event, { html, name, a3 }) {
+  if (!event.senderFrame || !isAppURL(event.senderFrame.url)) return { ok: false, error: 'Origine refusée' };
   const parent = BrowserWindow.fromWebContents(event.sender) || win;
   const base = String(name || 'ElectriCAD.pdf').replace(/[\\/:*?"<>|]+/g, '-').replace(/\.pdf$/i, '') + '.pdf';
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
     title: 'Enregistrer en PDF', defaultPath: path.join(app.getPath('documents'), base), filters: [{ name: 'Document PDF', extensions: ['pdf'] }],
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
-  const tmp = path.join(os.tmpdir(), `electricad-${process.pid}-${Date.now()}.html`);
+  // Fichier de rendu dans un dossier temporaire privé (0700) lisible par l'utilisateur seul :
+  // sur un ordinateur partagé, les autres comptes ne voient pas le dossier en cours d'impression
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electricad-'));
+  const tmp = path.join(dir, 'dossier.html');
   const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
   try {
-    fs.writeFileSync(tmp, html, 'utf8');
+    fs.writeFileSync(tmp, html, { encoding: 'utf8', mode: 0o600 });
     await w.loadFile(tmp);
     const pdf = await w.webContents.printToPDF({ pageSize: a3 ? 'A3' : 'A4', landscape: !!a3, printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
     fs.writeFileSync(filePath, pdf);
@@ -182,13 +194,17 @@ async function savePDF(event, { html, name, a3 }) {
     return { ok: false, error: (e && e.message) || String(e) };
   } finally {
     w.destroy();
-    fs.rm(tmp, { force: true }, () => {});
+    fs.rm(dir, { recursive: true, force: true }, () => {});
   }
 }
 ipcMain.handle('electricad:save-pdf', savePDF);
 
 app.setAppUserModelId('fr.electricad.app');
 app.whenReady().then(() => {
+  // Aucune permission (caméra, micro, position, notifications…) : l'application n'en a pas besoin
+  const { session } = require('electron');
+  session.defaultSession.setPermissionRequestHandler((wc, permission, done) => done(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   buildMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });

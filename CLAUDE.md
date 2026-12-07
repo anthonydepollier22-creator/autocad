@@ -16,3 +16,9 @@ Deux discussions Claude travaillent autour d'ÉlectriCAD. Règles à respecter :
   discussion, par Hazz.
 - **Le dépôt est public** : rien du chantier réel (tracé, longueurs, plans, noms de locaux),
   uniquement des exemples fictifs, y compris dans les tests, le README et les messages de commit.
+- **Sécurité** : `app.html` et `index.html` portent une politique de sécurité (CSP) qui interdit
+  les scripts en ligne et toute connexion extérieure. Aucun `<script>` en ligne ni attribut
+  `on…=` dans les pages ; tout texte venu d'un fichier (étiquettes, identifiants, noms) est
+  échappé avant d'entrer dans du HTML. Pour l'artefact Claude (un seul fichier, scripts
+  intégrés), retirer cette balise `<meta http-equiv="Content-Security-Policy">` du paquet : la
+  plateforme applique déjà la sienne. `tools/copy-web.js` l'adapte pour Android.

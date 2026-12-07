@@ -20,7 +20,10 @@ fs.mkdirSync(out, { recursive: true });
 for (const item of ITEMS) fs.cpSync(path.join(ROOT, item), path.join(out, item), { recursive: true });
 
 if (entryApp) {
-  const retarget = (html) => html.replace(/href="index\.html"/g, 'href="accueil.html"');
+  // Android : Capacitor injecte son pont JavaScript en ligne dans la page ; la politique de
+  // sécurité le tolère, et garde le reste (aucune connexion, aucune image extérieure)
+  const retarget = (html) => html.replace(/href="index\.html"/g, 'href="accueil.html"')
+    .replace("script-src 'self';", "script-src 'self' 'unsafe-inline';");
   const landing = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   const editor = fs.readFileSync(path.join(out, 'app.html'), 'utf8');
   fs.writeFileSync(path.join(out, 'accueil.html'), retarget(landing));
