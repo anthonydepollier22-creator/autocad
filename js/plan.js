@@ -37,6 +37,7 @@ function runLabelAt(w) {
   return best;
 }
 const ROOM_STEP = 10; // résolution de la détection des pièces (10 cm)
+const ROOM_GRID_MAX = 8e6; // points de grille au-delà desquels on renonce
 
 // Types de pièces reconnus d'après le nom de l'étiquette.
 // sockets(a) : nombre minimal de socles de prises pour une surface a (m²).
@@ -235,6 +236,9 @@ function computeRooms(components, wires) {
   const x0 = Math.floor(minX / S) * S - 2 * S, y0 = Math.floor(minY / S) * S - 2 * S;
   const nx = Math.round((Math.ceil(maxX / S) * S + 2 * S - x0) / S) + 1;
   const ny = Math.round((Math.ceil(maxY / S) * S + 2 * S - y0) / S) + 1;
+  // Plan démesuré (unités mal lues, plan de masse d'un site) : pas de détection plutôt
+  // qu'une grille de centaines de millions de points (8 M points ≈ 400 m × 200 m)
+  if (nx * ny > ROOM_GRID_MAX) { _roomCache = { key, value: info }; return info; }
 
   // Points bloqués : à moins de 0,75 pas d'une barrière (étanche en diagonale)
   const blocked = new Uint8Array(nx * ny);

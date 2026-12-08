@@ -758,7 +758,26 @@ unités, surfaces des pièces, avertissements (pièce non fermée, unités doute
 clic ensuite pour **meubler**, **implanter l'électricité NF C 15-100** et **ouvrir la
 3D**. Le [plan d'exemple](samples/plan-exemple-t4.dxf) (un T4 d'architecte en double
 trait) redonne les **10 pièces à ±0,2 m²** du plan d'origine ; `app.html?dxf=exemple`
-(ou `?dxf=etage`) l'ouvre directement. Le format DWG, fermé, se convertit d'abord en DXF.
+(ou `?dxf=etage`) l'ouvre directement.
+
+### 📐 Ouverture d'un plan DWG (AutoCAD R13 à 2018 et suivantes)
+
+**Ouvrir** accepte aussi un **`.dwg`**. Il est converti en DXF **dans le navigateur**
+par [LibreDWG](https://www.gnu.org/software/libredwg/) compilé en WebAssembly
+(`vendor/libredwg`, chargé au premier DWG ouvert) : **rien n'est envoyé sur un
+serveur**, et le DXF obtenu passe par l'import ci-dessus.
+
+- **Le DWG reste intact** : ses octets d'origine sont gardés avec le plan (mémoire,
+  IndexedDB de l'appareil, et joints au projet `.elec.json` enregistré), avec leur
+  **empreinte SHA-256**. Le cartouche (onglet Propriétés) affiche nom, taille, version
+  et empreinte, et le bouton **Télécharger le DWG d'origine** rend le fichier
+  identique octet pour octet (empreinte revérifiée avant). Dans Claude, qui
+  n'enregistre pas les `.dwg`, il arrive dans une archive `.zip` non compressée.
+- **Les modifications s'exportent en DXF**, à réenregistrer en DWG dans AutoCAD :
+  ÉlectriCAD ne réécrit jamais de DWG (l'écriture DWG de LibreDWG n'est pas fiable).
+- **Version non gérée ou fichier abîmé** : message clair avec la version lue dans
+  l'en-tête, et le conseil habituel (*Enregistrer sous › DXF* dans AutoCAD, ou
+  LibreCAD, QCAD, ODA File Converter).
 
 ![Import d'un plan d'architecte : calques, unités et aperçu](docs/screenshot-dxf-import.png)
 
@@ -873,6 +892,8 @@ python3 -m http.server 8000
 ├── desktop/           # Application de bureau Electron (main.js, preload.js, icônes, electron-builder)
 ├── mobile/            # Application Android Capacitor (config, icônes, clé de signature)
 ├── tools/copy-web.js  # Copie le site dans desktop/www ou mobile/www
+├── tools/vendor-libredwg.js # Prépare vendor/libredwg depuis le paquet npm
+├── vendor/libredwg/   # LibreDWG en WebAssembly (GPL-3.0), ouverture des DWG
 ├── .github/workflows/ # deploy.yml (GitHub Pages), apps.yml (applications + release)
 ├── css/
 │   ├── styles.css     # Éditeur — thèmes sombre et clair
@@ -898,6 +919,7 @@ python3 -m http.server 8000
 │   ├── export3d.js    # Export du modèle 3D en glTF binaire (.glb)
 │   ├── svg.js         # Export vectoriel SVG
 │   ├── dxf.js         # DXF : export R12 par calques, import de plans d'architecte
+│   ├── dwg.js         # DWG : conversion par LibreDWG, empreinte SHA-256, fichier d'origine
 │   ├── editor.js      # Moteur CAO : vue, modèle, outils, historique, rendu
 │   ├── house-ui.js    # Nouvelle maison, onglet Tableau, contrôle de la vue 3D
 │   ├── ui.js          # Câblage de l'interface et opérations fichier
@@ -915,7 +937,7 @@ python3 -m http.server 8000
 node tests/run.js
 ```
 
-229 vérifications sans dépendance : valeurs numériques de chaque simulation
+234 vérifications sans dépendance : valeurs numériques de chaque simulation
 (loi d'Ohm, LED, transistor, charge RC, redresseur, −3 dB du filtre, tables de
 vérité, compteurs), surfaces et conformité NF C 15-100 du plan de maison (y compris
 les cas non conformes), **les 6 types de maison** (pièces fermées, conformes, mobilier
@@ -933,7 +955,8 @@ contrôles NF, circuit sans différentiel en simulation, appareils ajoutés puis
 répartis, tableau sans plan, triphasé équilibré, face avant, folios, DXF, métré), **l'éclairement** (formule du plafonnier, lumière confinée à sa pièce, appliques
 jusqu'à l'objectif), les exports SVG et DXF et **l'import DXF** (aller-retour des 6 maisons, plans
 d'architecte produits par ezdxf, maison à étage, croquis en mètres, accents, arcs,
-blocs tournés). Le déploiement GitHub Pages **exécute ces tests d'abord** : une
+blocs tournés), **l'ouverture DWG** (conversion par LibreDWG d'un DWG de démonstration
+public, SHA-256 comparée à celle de Node, fichier abîmé refusé). Le déploiement GitHub Pages **exécute ces tests d'abord** : une
 régression bloque la mise en ligne.
 
 ## 🧱 Format de fichier
@@ -975,3 +998,9 @@ Le symbole apparaît automatiquement dans la palette, dans sa catégorie.
 ## 📄 Licence
 
 MIT — libre d'utilisation, de modification et de distribution.
+
+Exception : `vendor/libredwg/` (LibreDWG en WebAssembly, paquet npm
+`@mlightcad/libredwg-web` 0.9.10) est sous **GPL-3.0** : voir
+[`vendor/libredwg/README.md`](vendor/libredwg/README.md) et sa `LICENSE`. Il n'est
+chargé qu'à l'ouverture d'un DWG ; `tests/fixtures/libredwg-example-2018.dwg` vient des
+données de test publiques de LibreDWG.

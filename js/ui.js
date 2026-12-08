@@ -222,9 +222,17 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new').addEventListener('click', () => {
     if (confirm('Effacer le schéma actuel ?')) editor.clearAll();
   });
-  document.getElementById('btn-save').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(editor.serialize(), null, 2)], { type: 'application/json' });
-    download(blob, 'schema.elec.json');
+  document.getElementById('btn-save').addEventListener('click', async () => {
+    const data = editor.serialize(), s = editor.meta.source;
+    // plan venu d'un DWG : le fichier d'origine voyage avec le projet (base64, vérifié à l'ouverture)
+    const u8 = s && s.kind === 'dwg' ? await dwgBytes(s.sha256) : null;
+    let txt = JSON.stringify(data, null, 2);
+    if (u8) {
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      txt = JSON.stringify({ ...data, attachments: { dwg: { name: s.name, sha256: s.sha256, data: btoa(bin) } } }, null, 2);
+    }
+    download(new Blob([txt], { type: 'application/json' }), 'schema.elec.json');
   });
   // --- Calque : plan importé (image) à décalquer ------------------------------
   const ulInput = document.getElementById('ul-input'), ulPanel = document.getElementById('ul-panel'), ulBtn = document.getElementById('btn-underlay');
@@ -314,11 +322,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Schéma ÉlectriCAD (.json) ou plan d'architecte (.dxf)
   function openFile(f) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const r = new FileReader();
     if (ext === 'dwg') {
-      showToast('Le <b>DWG</b> est un format fermé : dans AutoCAD, <i>Enregistrer sous › DXF</i> (ou convertis-le avec LibreCAD, QCAD ou ODA File Converter), puis importe le <b>.dxf</b>.', 9000);
+      r.onload = () => openDWG(new Uint8Array(r.result), f.name);
+      r.readAsArrayBuffer(f);
       return;
     }
-    const r = new FileReader();
     if (ext === 'dxf') {
       r.onload = () => {
         try { openDXF(parseDXF(decodeDXFBytes(r.result)), f.name.replace(/\.dxf$/i, '')); }
@@ -328,10 +337,43 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     r.onload = () => {
-      try { editor.load(JSON.parse(r.result)); }
-      catch (err) { alert('Fichier invalide : ' + err.message); }
+      let data;
+      try { data = JSON.parse(r.result); editor.load(data); }
+      catch (err) { alert('Fichier invalide : ' + err.message); return; }
+      restoreDWG(data);
     };
     r.readAsText(f);
+  }
+  // DWG : converti en DXF dans le navigateur (LibreDWG en WebAssembly, js/dwg.js), puis lu
+  // comme un DXF. Le fichier d'origine est gardé intact, avec son empreinte SHA-256.
+  const DWG_ADVICE = '<br>Sinon, dans AutoCAD : <i>Enregistrer sous › DXF</i> (ou convertis-le avec LibreCAD, QCAD ou ODA File Converter), puis importe le <b>.dxf</b>.';
+  async function openDWG(u8, fname) {
+    const v = dwgVersion(u8), n = _escHtml(fname);
+    if (!v.magic) { showToast(`« ${n} » n’a pas l’en-tête d’un fichier DWG.` + DWG_ADVICE, 10000); return; }
+    showToast(`Conversion de <b>${n}</b> (${v.name}) en DXF, dans le navigateur…`, 60000);
+    const t0 = performance.now();
+    let P;
+    try { P = parseDXF(decodeDXFBytes(await dwgToDXF(u8))); }
+    catch (err) {
+      showToast(`<b>${n}</b> (${v.name}) n’a pas pu être converti : ${_escHtml(err.message)}.` +
+        (v.known ? '' : ' Versions lues : AutoCAD R13 à 2018 et suivantes.') + DWG_ADVICE, 14000);
+      return;
+    }
+    const src = { kind: 'dwg', name: fname, size: u8.length, sha256: sha256Hex(u8), version: v.name };
+    dwgKeep(src.sha256, u8);
+    try { openDXF(P, fname.replace(/\.dwg$/i, ''), src); }
+    catch (err) { showToast(`Import de <b>${n}</b> impossible : ${_escHtml(err.message)}`, 8000); return; }
+    showToast(`<b>${n}</b> converti en ${((performance.now() - t0) / 1000).toFixed(1).replace('.', ',')} s. Le DWG d’origine est gardé intact : bouton dans <i>Propriétés › Cartouche</i>.`, 6000);
+  }
+  // Projet .elec.json qui contient son DWG d'origine : octets rendus seulement si l'empreinte correspond
+  function restoreDWG(data) {
+    const a = data && data.attachments && data.attachments.dwg, s = editor.meta.source;
+    if (!a || !s || s.kind !== 'dwg' || a.sha256 !== s.sha256) return;
+    let u8 = null;
+    try { const bin = atob(a.data); u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); } catch (_) { u8 = null; }
+    if (u8 && sha256Hex(u8) === s.sha256) dwgKeep(s.sha256, u8);
+    else showToast('Le DWG joint à ce projet est abîmé (empreinte différente) : il n’est pas repris.', 7000);
+    renderDwgSource(true);
   }
   document.getElementById('btn-png').addEventListener('click', () => {
     download(dataURLBlob(editor.exportPNG()), (editor.meta.title || 'schema') + '.png');
@@ -405,19 +447,20 @@ document.addEventListener('DOMContentLoaded', () => {
     [[0, 0x06054b50, 4], [8, 1, 2], [10, 1, 2], [12, 46 + fn.length, 4], [16, 30 + fn.length + n, 4]].forEach(([o, v, k]) => (k === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true)));
     return new Blob([loc, fn, data, cen, fn, end], { type: 'application/zip' });
   }
-  function download(blob, name) {
-    if (hostSave) { saveToHost(blob, fileName(name)); return; }
+  function download(blob, name, keepName) {
+    if (!keepName) name = fileName(name);
+    if (hostSave) { saveToHost(blob, name); return; }
     const C = nativeApp();
     if (C) {
       const r = new FileReader();
-      r.onload = () => C.nativePromise('ElectriCAD', 'saveFile', { data: String(r.result).split(',')[1] || '', name: fileName(name), mime: blob.type || 'application/octet-stream' })
+      r.onload = () => C.nativePromise('ElectriCAD', 'saveFile', { data: String(r.result).split(',')[1] || '', name: name, mime: blob.type || 'application/octet-stream' })
         .catch((e) => showToast('Enregistrement impossible : ' + _escHtml((e && e.message) || String(e)), 4000));
       r.readAsDataURL(blob);
       return;
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = fileName(name);
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -506,6 +549,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const metaAuthor = document.getElementById('meta-author');
   metaTitle.addEventListener('change', () => { editor.meta.title = metaTitle.value; editor.autosave(); });
   metaAuthor.addEventListener('change', () => { editor.meta.author = metaAuthor.value; editor.autosave(); });
+  // DWG d'origine : nom, taille, empreinte SHA-256 et téléchargement à l'identique
+  const dwgBox = document.getElementById('dwg-src');
+  let dwgShown = '', dwgTurn = 0;
+  function renderDwgSource(force) {
+    const s = editor.meta.source, key = s && s.kind === 'dwg' ? s.sha256 : '';
+    if (key === dwgShown && !force) return;
+    dwgShown = key;
+    const turn = ++dwgTurn;
+    dwgBox.hidden = !key;
+    if (!key) return;
+    const ko = (s.size / 1024).toLocaleString('fr-FR', { maximumFractionDigits: s.size < 1048576 ? 0 : 1 });
+    dwgBox.querySelector('.dwg-name').textContent = `${s.name} · ${s.size < 1048576 ? ko + ' Ko' : (s.size / 1048576).toFixed(1).replace('.', ',') + ' Mo'}${s.version ? ' · ' + s.version : ''}`;
+    dwgBox.querySelector('.dwg-sha').textContent = s.sha256;
+    const btn = document.getElementById('btn-dwg-orig'), note = dwgBox.querySelector('.dwg-miss');
+    btn.disabled = true; note.hidden = true;
+    dwgBytes(key).then((u8) => { if (turn !== dwgTurn) return; btn.disabled = !u8; note.hidden = !!u8; });
+  }
+  document.getElementById('btn-dwg-orig').addEventListener('click', async () => {
+    const s = editor.meta.source;
+    const u8 = s && s.kind === 'dwg' ? await dwgBytes(s.sha256) : null;
+    if (!u8) { showToast('Le DWG d’origine n’est plus sur cet appareil (ou son empreinte ne correspond plus) : rouvre le .dwg ou le projet .elec.json qui le contient.', 7000); return; }
+    const blob = new Blob([u8], { type: 'application/acad' }), sha = '<br><small>SHA-256 vérifiée : <code>' + s.sha256 + '</code></small>';
+    if (hostSave) { // Claude n'enregistre pas les .dwg : archive .zip sans compression, le DWG y est intact
+      if (await hostSave.save({ filename: fileName(s.name) + '.zip', data: zipStore(s.name, u8) }).then(() => true, () => false))
+        showToast(`<b>${_escHtml(s.name)}</b> enregistré dans une archive .zip (le DWG y est identique, octet pour octet).` + sha, 8000);
+      return;
+    }
+    download(blob, s.name, true);
+    showToast(`<b>${_escHtml(s.name)}</b> : fichier d’origine, identique octet pour octet.` + sha, 8000);
+  });
 
   // --- Onglets -----------------------------------------------------------
   const tabs = document.querySelectorAll('.tab');
@@ -1060,17 +1133,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const dxf = { P: null, name: '', walls: new Set(), im: null, err: null, levels: true, levelsSeen: false };
   const $d = (id) => document.getElementById(id);
   const UNIT_NAMES = { 0.1: 'millimètres', 1: 'centimètres', 10: 'décimètres', 100: 'mètres', 2.54: 'pouces', 30.48: 'pieds' };
-  function openDXF(P, name) {
+  function openDXF(P, name, source) {
     const g = dxfGuessLayers(P);
     if (!g.info.some((l) => l.segs)) throw new Error('aucun trait dans ce fichier.');
-    Object.assign(dxf, { P, name, walls: new Set(g.walls), levels: true, levelsSeen: false });
+    Object.assign(dxf, { P, name, source: source || null, walls: new Set(g.walls), levels: true, levelsSeen: false });
     $d('dxf-units').value = 'auto';
     $d('dxf-levels').checked = true;
     $d('dxf-layers').innerHTML = g.info.filter((l) => l.segs).slice(0, 80).map((l) =>
       `<label class="dxf-layer"><input type="checkbox" value="${_escHtml(l.name)}"${dxf.walls.has(l.name) ? ' checked' : ''} />` +
       `<span class="dxf-ln" title="${_escHtml(l.name)}">${_escHtml(l.name)}${l.guess === 'menuiseries' ? ' <em>menuiseries</em>' : ''}</span>` +
       `<small>${l.segs}</small></label>`).join('');
-    $d('dxf-sub').textContent = `${name} — ${Object.keys(P.layers).length} calques, ${P.segs.length} traits, ${P.texts.length} textes`;
+    $d('dxf-title').textContent = source ? 'Importer un plan DWG' : 'Importer un plan DXF';
+    $d('dxf-sub').textContent = `${name} — ${source ? `DWG ${source.version}, converti en DXF dans le navigateur — ` : ''}${Object.keys(P.layers).length} calques, ${P.segs.length} traits, ${P.texts.length} textes`;
     dxfModal.hidden = false;
     document.body.classList.add('modal-open');
     dxfUpdate();
@@ -1201,7 +1275,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!im || !im.wires.length) return;
     if ((editor.components.length || editor.wires.length) && !confirm('Remplacer le plan actuel par « ' + dxf.name + ' » ?')) return;
     const doc = {
-      version: 1, meta: { title: dxf.name, author: '', ...(im.levels ? { levels: im.levels } : {}) }, counters: {},
+      version: 1, meta: { title: dxf.name, author: '', ...(im.levels ? { levels: im.levels } : {}), ...(dxf.source ? { source: dxf.source } : {}) }, counters: {},
       components: im.components.map((c) => ({ ...c })),
       wires: im.wires.map((w) => ({ ...w, points: w.points.map((p) => ({ ...p })) })),
     };
@@ -1397,6 +1471,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // cartouche
     if (document.activeElement !== metaTitle) metaTitle.value = editor.meta.title || '';
     if (document.activeElement !== metaAuthor) metaAuthor.value = editor.meta.author || '';
+    renderDwgSource();
     // nomenclature / norme si visibles
     if (activeTab === 'bom') renderBOM();
     const normRep = updateNormDot();

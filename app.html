@@ -310,6 +310,14 @@
             <label>Titre <input type="text" id="meta-title" placeholder="Mon schéma" /></label>
             <label>Auteur <input type="text" id="meta-author" placeholder="Nom" /></label>
           </div>
+          <div id="dwg-src" class="dwg-src" hidden>
+            <div class="dwg-head">Plan d’origine (DWG)</div>
+            <div class="dwg-name"></div>
+            <code class="dwg-sha" title="Empreinte SHA-256 du fichier d’origine : identique tant que le fichier n’a pas changé d’un octet"></code>
+            <button type="button" id="btn-dwg-orig" class="btn-ghost">Télécharger le DWG d’origine</button>
+            <small class="dwg-miss" hidden>Fichier absent de cet appareil : rouvre le .dwg ou le projet .elec.json qui le contient.</small>
+            <small>Le DWG n’est jamais réécrit. Tes modifications s’exportent en DXF (à réenregistrer en DWG dans AutoCAD).</small>
+          </div>
         </div>
         <div class="help">
           <div class="side-head">Aide</div>
@@ -425,7 +433,7 @@
     <div class="modal-box dxf-box" role="dialog" aria-label="Importer un plan DXF">
       <header class="modal-head">
         <div>
-          <h2>Importer un plan DXF</h2>
+          <h2 id="dxf-title">Importer un plan DXF</h2>
           <p id="dxf-sub">Murs en double trait ramenés à leur axe, portes et fenêtres, noms des pièces.</p>
         </div>
         <button id="dxf-close" class="icon-btn" title="Fermer" aria-label="Fermer">✕</button>
@@ -541,6 +549,7 @@
   <script src="js/digital.js"></script>
   <script src="js/svg.js"></script>
   <script src="js/dxf.js"></script>
+  <script src="js/dwg.js"></script>
   <script src="js/viz3d.js"></script>
   <script src="js/gl3d.js"></script>
   <script src="js/export3d.js"></script>

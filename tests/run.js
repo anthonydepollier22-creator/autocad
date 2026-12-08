@@ -13,7 +13,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const sb = { Math, JSON, console, TextEncoder, TextDecoder, performance };
 vm.createContext(sb);
-for (const f of ['symbols', 'netlist', 'plan', 'simulate', 'digital', 'examples', 'houses', 'install', 'day', 'materials', 'svg', 'dxf', 'board', 'vdi', 'elev', 'viz3d', 'gl3d', 'export3d', 'dossier']) {
+for (const f of ['symbols', 'netlist', 'plan', 'simulate', 'digital', 'examples', 'houses', 'install', 'day', 'materials', 'svg', 'dxf', 'dwg', 'board', 'vdi', 'elev', 'viz3d', 'gl3d', 'export3d', 'dossier']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), sb, { filename: f + '.js' });
 }
 const run = (code) => vm.runInContext(code, sb);
@@ -1810,5 +1810,35 @@ group('Éditeur 2D : tracés et calque');
   check('Calque : 800 px = 10 m → échelle, premier point fixe, gardé puis retiré', near(r.calib[1], (10 * U) / 800, 1e-9) && near(r.calib[2], 100 - 100 * r.calib[1], 1e-9) && near(r.calib[3], 630 - 630 * r.calib[1], 1e-9) && r.saved && r.cleared, r.calib.map((v) => +v.toFixed(3)).join(' / '));
 }
 
-console.log(`\n${passed} réussis, ${failed} échoué${failed > 1 ? 's' : ''}`);
-process.exit(failed ? 1 : 0);
+// ---------------------------------------------------------------------------
+// DWG : conversion par LibreDWG (vendor/libredwg) sur un fichier de démonstration public
+// (example_2018.dwg des données de test de LibreDWG), empreinte et en-tête de version
+(async () => {
+  group('DWG (LibreDWG en WebAssembly)');
+  const crypto = require('crypto');
+  const dwg = fs.readFileSync(path.join(__dirname, 'fixtures', 'libredwg-example-2018.dwg'));
+  sb.__dwg = new Uint8Array(dwg);
+  const vecs = [Buffer.alloc(0), Buffer.from('abc'), Buffer.alloc(55, 1), Buffer.alloc(56, 2), Buffer.alloc(64, 3), Buffer.alloc(1000, 7), dwg];
+  sb.__vecs = vecs.map((b) => new Uint8Array(b));
+  const got = run('__vecs.map(sha256Hex)'), want = vecs.map((b) => crypto.createHash('sha256').update(b).digest('hex'));
+  check('SHA-256 identique à celle de Node (vide, « abc », bords de bloc, DWG)', got.every((h, i) => h === want[i]), got[0].slice(0, 12));
+  r = run(`[dwgVersion(__dwg), dwgVersion(new TextEncoder().encode('  0\\nSECTION')), dwgVersion(new TextEncoder().encode('AC1009xx')).known]`);
+  check('En-tête DWG : AC1032 = AutoCAD 2018 et suivantes ; DXF refusé ; R12 hors des versions lues', r[0].magic === 'AC1032' && /2018/.test(r[0].name) && r[0].known && r[1].magic === '' && r[2] === false, r[0].name);
+  const lib = { console, TextEncoder, TextDecoder, URL, WebAssembly, setTimeout, clearTimeout, performance, crypto: globalThis.crypto, window: {}, location: { href: 'file:///electricad/app.html' } };
+  vm.createContext(lib);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor', 'libredwg', 'libredwg-web.js'), 'utf8'), lib, { filename: 'libredwg-web.js' });
+  try {
+    sb.__M = await lib.LibreDWGModule({ wasmBinary: fs.readFileSync(path.join(ROOT, 'vendor', 'libredwg', 'libredwg-web.wasm')), print() {}, printErr() {} });
+    const out = await run(`dwgToDXF(__dwg, __M).then(function(d){
+      var P = parseDXF(decodeDXFBytes(d)), t = decodeDXFBytes(d);
+      return { len: d.length, acad: /\\$ACADVER\\s*\\r?\\n\\s*1\\s*\\r?\\n\\s*AC10\\d\\d/.test(t), layers: Object.keys(P.layers).length, segs: P.segs.length, files: __M.FS.readdir('/').filter(function(f){ return /^(in|out)\d/.test(f); }).length };
+    })`);
+    check('DWG 2018 → DXF lisible par le lecteur DXF (calques, traits), fichiers de travail effacés', out.acad && out.layers >= 1 && out.segs > 1000 && out.files === 0, `${out.layers} calques, ${out.segs} traits`);
+    const bad = await run(`dwgToDXF(new TextEncoder().encode('AC1032' + 'x'.repeat(400)), __M).then(function(){ return 'converti'; }, function(e){ return e.message; })`);
+    check('DWG abîmé : erreur claire, pas de DXF vide', bad !== 'converti' && /LibreDWG/.test(bad), bad);
+    check('DWG d’origine intact après conversion (même empreinte)', run('sha256Hex(__dwg)') === want[want.length - 1]);
+  } catch (e) { check('Module LibreDWG chargé', false, e.message); }
+
+  console.log(`\n${passed} réussis, ${failed} échoué${failed > 1 ? 's' : ''}`);
+  process.exit(failed ? 1 : 0);
+})();

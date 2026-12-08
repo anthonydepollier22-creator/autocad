@@ -13,11 +13,13 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const out = path.resolve(process.argv[2] || 'www');
 const entryApp = process.argv.includes('--entry') && process.argv[process.argv.indexOf('--entry') + 1] === 'app';
-const ITEMS = ['index.html', 'app.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'fonts', 'img', 'samples'];
+const ITEMS = ['index.html', 'app.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'fonts', 'img', 'samples', 'vendor'];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const item of ITEMS) fs.cpSync(path.join(ROOT, item), path.join(out, item), { recursive: true });
+// LibreDWG : le .wasm aussi en script (base64), lisible en file:// où fetch() ne lit pas les fichiers locaux
+require('./vendor-libredwg').wasmScript(path.join(out, 'vendor', 'libredwg', 'libredwg-web.wasm'), path.join(out, 'vendor', 'libredwg', 'libredwg-web.wasm.js'));
 
 if (entryApp) {
   const retarget = (html) => html.replace(/href="index\.html"/g, 'href="accueil.html"');
