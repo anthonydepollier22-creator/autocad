@@ -20,6 +20,7 @@ const ICONS = {
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/></svg>',
   rotate: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.9-6.2"/><path d="M20 3.5V8h-4.5"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 6.5h16"/><path d="M9.5 6.5V4h5v2.5"/><path d="M6 6.5L7 20.5h10l1-14"/><path d="M10 10.5v6M14 10.5v6"/></svg>',
   undo: '<svg viewBox="0 0 24 24"><path d="M4.5 9.5h9.5a5.5 5.5 0 0 1 0 11h-3"/><path d="M8.5 5.5l-4 4 4 4"/></svg>',
   redo: '<svg viewBox="0 0 24 24"><path d="M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/><path d="M15.5 5.5l4 4-4 4"/></svg>',
@@ -221,6 +222,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Fichier ------------------------------------------------------------
   document.getElementById('btn-new').addEventListener('click', () => {
     if (confirm('Effacer le schéma actuel ?')) editor.clearAll();
+  });
+  // Ordinateur partagé : le plan en cours, le calque importé et les réglages restent dans ce
+  // navigateur jusqu'à ce qu'on les efface ici (rien n'est jamais envoyé ailleurs)
+  document.getElementById('btn-forget').addEventListener('click', () => {
+    if (!confirm('Effacer de ce navigateur le plan en cours, le calque importé et les réglages ?\n\n' +
+      'À faire avant de quitter un ordinateur partagé. Pense à enregistrer ton schéma (bouton Enregistrer) si tu veux le garder.')) return;
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('electricad-')) localStorage.removeItem(k);
+      sessionStorage.clear();
+    } catch (_) { /* stockage indisponible : rien n'était gardé */ }
+    location.replace(location.pathname); // repart d'une page vierge, sans exemple ni paramètre
   });
   document.getElementById('btn-save').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(editor.serialize(), null, 2)], { type: 'application/json' });

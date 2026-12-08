@@ -76,9 +76,15 @@ cd mobile && npm ci && npm run web && npx cap add android && cp native/*.java an
 cd mobile/android && ./gradlew assembleDebug   # APK (JDK 21 + SDK Android)
 ```
 
-L'APK est signé avec `mobile/debug.keystore` (clé de débogage publique, gardée
-stable pour que chaque version s'installe par-dessus la précédente) : il convient à
-une diffusion directe, pas au Play Store.
+L'APK publié est une version « release » (non débogable) signée avec la clé privée du
+projet, rangée dans les secrets du dépôt (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`)
+et jamais dans le code : personne d'autre ne peut publier une mise à jour qui s'installerait
+par-dessus. Sans ces secrets, la construction Android s'arrête. Les versions antérieures à la
+1.22 étaient signées avec une clé publique : exporter ses plans, désinstaller, réinstaller.
+
+**Confidentialité** : rien n'est envoyé nulle part, tout reste sur l'appareil. Sur un
+ordinateur partagé, le bouton bouclier de la barre d'outils efface du navigateur le plan
+en cours, le calque importé et les réglages.
 
 ## 🏠 Types de maison — générés, meublés, implantés, câblés
 
@@ -871,7 +877,7 @@ python3 -m http.server 8000
 ├── fonts/             # IBM Plex Sans / Condensed / Mono (licence OFL), pour le site
 ├── img/accueil/       # Captures 3D du site vitrine
 ├── desktop/           # Application de bureau Electron (main.js, preload.js, icônes, electron-builder)
-├── mobile/            # Application Android Capacitor (config, icônes, clé de signature)
+├── mobile/            # Application Android Capacitor (config, module natif)
 ├── tools/copy-web.js  # Copie le site dans desktop/www ou mobile/www
 ├── .github/workflows/ # deploy.yml (GitHub Pages), apps.yml (applications + release)
 ├── css/
